@@ -123,6 +123,7 @@ wechat-daily-report-agent/
 ## 隐私与安全
 
 - `wechat_keys.json`、`wechat_decrypted/`、`runtime/` 等同于**全部聊天记录**，已被 `.gitignore` 忽略，绝不提交、不外发。
+- 私人事项的**真实项目名与联系人姓名**保存在 `agent/private-topics.local.md`（本地、已 gitignore），不进入公开仓库；仓库里只保留规则形态与占位符。
 - 密钥提取只读扫描 `Weixin.exe` 内存，不注入、不修改微信文件、不联网。
 - 守护进程只写密钥文件与明文库，不监听端口、不发网络请求。
 - 日报文本只投递到钉钉；聊天内容不经过任何第三方服务。

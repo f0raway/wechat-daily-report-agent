@@ -25,6 +25,8 @@ venv/
 # Daily-report runtime artifacts (contain real chat content) — never commit
 runtime/
 config.json
+# Local-only private topic keywords (real names) — never commit
+agent/*.local.md
 *.png
 *.jpg
 

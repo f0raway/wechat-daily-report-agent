@@ -14,8 +14,8 @@
 
 ## 0. 运行前必读（不可跳过）
 
-1. 读 `agent/LEARNINGS.md` —— 这是历次运行沉淀的规则，**优先级高于本文件的通用描述**。若其中某条与本文件冲突，以 LEARNINGS 为准。
-2. 读 `agent/REPORT_RULES.md` —— 日报格式、私人事项清单、法定工作日参考表。
+1. 读 `agent/LEARNINGS.md` —— 历次运行沉淀的规则，**优先级高于本文件的通用描述**；冲突时以 LEARNINGS 为准。
+2. 读 `agent/REPORT_RULES.md`（格式 / 内容取舍 / 法定工作日表）与 `agent/private-topics.local.md`（本地私人事项**真实清单**，已 gitignore、不入库，运行前必须读入；文件不存在时按 LEARNINGS 的规则形态判断，并在 `result.json` 的 `notes` 里提示）。
 3. 判断今天是否为**法定工作日**：默认周一至周五，但必须扣除法定节假日、加上调休补班日（参考 `agent/REPORT_RULES.md` 的官方安排表；表未覆盖的年份请联网核对国务院办公厅通知）。
    - 若不是工作日：**不取数、不提交**，在 `runtime/<TODAY>/result.json` 记录 `{"skipped": true, "reason": "非法定工作日"}` 后结束。
 4. 幂等检查：若 `runtime/<TODAY>/result.json` 已存在且 `submitted: true`，说明今天已提交过，**直接结束**，不要重复提交。
@@ -39,7 +39,7 @@ python wechat_cli.py fetch --since <TODAY> --format md --limit 0 > runtime/<TODA
 
 - 只写「今日完成工作」，格式：首行日期行，之后每条一行、编号 `1、`。
 - 只写本人实际参与/完成/推进的工作事项，结果导向、每条一句话，通常 3–6 条。
-- 剔除：闲聊寒暄、表情、纯确认短语、技术水群、**以及 LEARNINGS 里列出的所有私人事项**。
+- 剔除：闲聊寒暄、表情、纯确认短语、技术水群、**以及 LEARNINGS 与 `agent/private-topics.local.md` 里列出的所有私人事项**（后者是本地私有清单，不入库，运行前必须读入）。
 - 不臆造记录里没有的事；不出现联系人 ID、群名、手机号、精确金额。
 - 当天消息稀疏时，用保守表述兜底，不要留空、不要写「无」。
 

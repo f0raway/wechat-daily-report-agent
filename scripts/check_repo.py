@@ -43,6 +43,7 @@ GITIGNORE_MUST_CONTAIN = [
     "wechat_keys.json",
     "wechat_decrypted/",
     "runtime/",
+    "agent/*.local.md",
 ]
 
 

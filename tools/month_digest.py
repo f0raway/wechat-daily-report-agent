@@ -20,13 +20,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from wechat_decrypt_core.reader import ChatMessage, read_messages  # noqa: E402
 
-# Groups that are纯技术水群/知识星球，几乎不含本人工作内容
-NOISE_SESSIONS = {
-    "深潜sec安全交流群1",
-    "轩辕的知识星球-AI编程训练营",
-    "轩辕的知识星球-002",
-    "轩辕的知识星球",
-}
+# 噪声群名属于个人信息，不写进公开仓库。
+# 把真实群名按行写入 runtime/noise-sessions.local.txt（已被 gitignore），每行一个，# 开头为注释。
+def _load_noise_sessions() -> set[str]:
+    path = Path(__file__).resolve().parents[1] / "runtime" / "noise-sessions.local.txt"
+    if not path.exists():
+        return set()
+    return {
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    }
+
+
+NOISE_SESSIONS = _load_noise_sessions()
 
 ACKS = {
     "好", "好的", "好滴", "好哒", "行", "可以", "收到", "嗯", "嗯嗯", "哦", "哦哦",
