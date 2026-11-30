@@ -18,7 +18,25 @@ rrule 只能表达「周一至周五」。**法定节假日与调休补班由 ag
 `agent/PROMPT.md` 第 0 步会读 `REPORT_RULES.md` 的官方放假表，非工作日直接跳过、不提交。
 这就是为什么「判断工作日」放在提示词里而不是代码里。
 
-## 提示词（可直接复制）
+## 提示词：指针式短版（实际配置给定时任务）
+
+**定时任务里只放一个指针**，不把规则全文复制进去：
+
+```
+你在 wechat-daily-report-agent 仓库根目录下工作（cwds 已指向它）。
+
+第一步：读取 agent/PROMPT.md，把它作为本次运行的完整作业指导书，严格按其中第 0～6 步与「约束」逐条执行。该文件是项目核心资产，每次运行都要读最新版，不要依赖记忆或缓存的旧版本；读不到就写 runtime/<TODAY>/error.log 说明原因后结束，不要自行猜测流程。
+
+执行要点（仅作提醒，以 PROMPT.md 为准）：法定工作日判断、fetch 取数、按 LEARNINGS/REPORT_RULES 归纳、用 computer use 填钉钉、写 result.json、把新经验按 FEEDBACK.md 回写 agent/LEARNINGS.md 并在需要时更新 PROMPT.md/WORKFLOW.md/CHANGELOG.md。
+
+用户事后的纠正（例如「XX 是私人项目不要写」）优先级最高：收到后立刻转成一条 LEARNINGS 规则，必要时同步 REPORT_RULES.md，并重新生成受影响的草稿。
+```
+
+> **为什么不把全文塞进定时任务**：定时任务保存的是**创建时的 prompt 副本**，
+> 之后改 `agent/PROMPT.md` 不会自动同步过去。用「读文件」做指针，
+> 迭代提示词就只需改仓库里的 Markdown，下一次运行立刻生效 —— 这正是第 5 点的要求。
+
+## 提示词全文（备份 / 手动执行时用）
 
 ```
 你是「工作日报助理」。工作目录即本仓库根目录（cwds 已设置）。
