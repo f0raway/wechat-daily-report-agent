@@ -1,0 +1,73 @@
+# 环境准备
+
+## 要求
+
+| 项 | 要求 |
+| --- | --- |
+| 系统 | Windows 10 / 11（64 位） |
+| 微信 | 4.x 已登录且正在运行 |
+| 钉钉 | 已登录，主窗口保持打开 |
+| Python | 3.10+（实测 3.13） |
+| 权限 | 一次管理员授权（用于读微信进程内存） |
+
+## 安装
+
+```bash
+pip install -r requirements.txt
+python wechat_cli.py doctor
+```
+
+`doctor` 会检查微信进程、数据目录、密钥覆盖率、解密状态、守护进程。
+正常应看到 `salts_covered == salts_total`（本次为 26/26）。
+
+## 一次授权，之后不用管
+
+读 `Weixin.exe` 内存必须高权限，但**只需授权一次**：
+
+```bash
+install-daemon.cmd          # 双击，或在管理员终端里执行
+```
+
+它注册一个「登录时启动、最高权限、无窗口」的计划任务（`pythonw.exe`），启动后守护进程每 60 秒体检一次，
+只在确实缺密钥时才重扫内存；明文库每 5 分钟增量刷新。失败按 30s → 15min 退避。
+
+```bash
+python wechat_cli.py service status     # 健康度 / 密钥覆盖 / 最近扫描
+python wechat_cli.py service remove     # 卸载（需管理员）
+```
+
+**为什么不是 `sc create` 系统服务**：服务跑在 Session 0，跨会话打开微信进程句柄、
+SYSTEM 往用户目录写密钥文件的 ACL 都很麻烦。计划任务用「当前用户 + 最高权限」在登录时启动，
+和微信同会话、天然有权限 —— 用起来像服务，坑少得多。
+
+> 定时任务（17:30 写日报）**不要**尝试弹 UAC。密钥由守护进程维持，
+> CLI 在没有管理员权限时也能正常读明文库。
+
+## 默认路径
+
+CLI 的所有默认路径按**脚本所在目录**解析（不是当前工作目录），因为计划任务的工作目录是 `System32`：
+
+| 内容 | 默认位置 |
+| --- | --- |
+| 密钥文件 | `<仓库>/wechat_keys.json` |
+| 明文库 | `<仓库>/wechat_decrypted/` |
+| 运行产物 | `<仓库>/runtime/` |
+
+可用环境变量覆盖：`WECHAT_CLI_HOME`、`WECHAT_CLI_DB_DIR`、`WECHAT_CLI_DECRYPTED_DIR`、
+`WECHAT_CLI_KEYS`、`WECHAT_CLI_FORMAT`。
+
+## 验证数据层可用
+
+```bash
+python wechat_cli.py fetch --since 2026-11-30 --format md --limit 0
+```
+
+应输出 Markdown 格式的聊天记录（stdout 只有数据，日志在 stderr）。
+若返回 `{"ok": false, "error": {...}}`，按 `error.code` 与 `error.hint` 处理，见 `docs/troubleshooting.md`。
+
+## 安全
+
+- `wechat_keys.json`、`wechat_decrypted/`、`runtime/` 等同于全部聊天记录，已在 `.gitignore` 中忽略。
+- 密钥提取是只读内存扫描，不注入、不修改微信文件、不联网。
+- 守护进程不监听端口、不发网络请求。
+- 仅用于导出本人账号的本地数据。

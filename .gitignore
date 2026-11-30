@@ -1,0 +1,35 @@
+# Secret material — never commit
+wechat_keys.json
+all_keys.json
+*.key
+wechat_decrypted/
+decrypted/
+keys_result*.json
+
+# Background watchdog runtime state
+daemon_status.json
+daemon_install.json
+daemon.log
+daemon.log.1
+daemon.lock
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Daily-report runtime artifacts (contain real chat content) — never commit
+runtime/
+config.json
+*.png
+*.jpg
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
