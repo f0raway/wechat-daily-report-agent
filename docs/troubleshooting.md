@@ -15,16 +15,17 @@
 | JSON 里混进 Markdown | 用 `--format json`；`_markdown` 字段只在 md 模式输出 |
 | 群消息里有 `wxid_xxx:` 前缀 / `is_self` 不对 | 见 LEARNINGS L-007 / L-008，确认用的是当前版本 `reader.py` |
 
-## 投递层（computer use）
+## 投递层（钉钉日志 MCP）
 
 | 现象 | 原因 / 处理 |
 | --- | --- |
-| 隔离桌面启不来钉钉 | 单实例限制，见 `docs/computer-use.md` 兜底流程；不要反复尝试启动 |
-| 粘贴后是乱码 / 空 | 中文必须走剪贴板，别用逐字键盘输入；用 `tools/clipboard.py set --file` |
-| 读回内容不一致 | 重贴一次；仍不一致就截图并记失败，不要提交（L-012 / L-015） |
-| 点了提交但没「发送成功」 | 不算成功。截图留证、`submitted: false`，最多重试 1 次 |
-| 坐标点偏了（兜底脚本） | 分辨率 / 窗口位置变了，按 `docs/computer-use.md` 重新校准 |
-| 同一天出现两份日报 | 补写前没核对「我发出的」，见 L-010 |
+| 找不到任何钉钉日志 MCP 工具 | 投递层未接通。按 `references/dingtalk-mcp.md` 的「连接与配置」启用连接器或配置 `~/.workbuddy/mcp.json`；**不要回退到 computer use** |
+| 提交报字段不存在 / 内容写进了别的字段 | 没先查模板详情。调用「查询模板详情」拿「今日完成工作」的准确字段名，不要凭记忆猜（L-022） |
+| 工具名对不上适配表 | 换了一种实现。按运行时实际 schema 映射到「查模板 / 查已发 / 创建」三个能力，并把新工具名补进适配表（L-021） |
+| 同一天出现两份日报 | 提交前没调用「查询已发日志」做幂等检查，见 L-010 / L-019 |
+| 提交后不确定成没成功 | 再次查询当天已发日志，确认日志存在且「今日完成工作」与 `draft.md` 逐字一致；这是唯一判据（L-020） |
+| 调用失败 / 超时 | `submitted: false`，记录工具名与错误原文，最多重试 1 次，不要盲目循环（L-015） |
+| 权限不足 | 企业内部应用需 `qyapi_report_query` / `qyapi_report_manage` 权限，或对应连接器未完成授权 |
 
 ## 定时任务
 
@@ -32,9 +33,9 @@
 | --- | --- |
 | 17:30 没触发 | 机器休眠 / 关机 / WorkBuddy 未运行；检查 automation 状态是否 `ACTIVE` |
 | 触发了但没提交 | 看 `runtime/<日期>/result.json` 的 `notes` 与 `skipped` 字段 |
-| 节假日前一天/后一天该不该写 | 由 agent 查 `REPORT_RULES.md` 的官方表判断；补班日要写、放假日不写 |
-| 每次都重复提交 | `result.json` 被删了。保留 `runtime/` 目录，它是幂等依据 |
-| 提示词改了但没生效 | 定时任务里存的是**创建时的 prompt 副本**，需要同步更新 automation 的 prompt |
+| 节假日前一天/后一天该不该写 | 由 agent 查 `references/report-rules.md` 的官方表判断；补班日要写、放假日不写 |
+| 每次都重复提交 | `result.json` 被删了，或没调用「查询已发日志」做幂等检查。保留 `runtime/` 目录 |
+| 改了 `SKILL.md` 但没生效 | 定时任务里存的是**指针**，改 `SKILL.md` 与 `references/*.md` 下一次运行即生效；若指针仍指向旧的 `agent/PROMPT.md`，需更新 automation 的 prompt 指向 `SKILL.md` |
 
 ## 日志位置
 
@@ -44,8 +45,7 @@
 | `daemon_status.json` | 守护进程心跳与密钥覆盖 |
 | `runtime/<日期>/context.md` | 当天微信原始上下文 |
 | `runtime/<日期>/draft.md` | 日报草稿 |
-| `runtime/<日期>/result.json` | 运行结果 / 跳过原因 / 失败信息 |
-| `runtime/<日期>/submitted.png` | 提交后截图 |
+| `runtime/<日期>/result.json` | 运行结果 / 跳过原因 / 失败信息（含 `mcp_tool` / `verified_by_query`） |
 | `CHANGELOG.md` | 运行记录与提示词版本 |
 
-> `runtime/` 含真实聊天内容，排查时截图片段不要外发。
+> `runtime/` 含真实聊天内容，排查时不要把内容外发。

@@ -13,6 +13,6 @@ jobs:
         with:
           python-version: '3.11'
       - name: Syntax check
-        run: python -m compileall -q wechat_cli.py wechat_decrypt_core tools scripts
-      - name: Prompt assets integrity
+        run: python -m compileall -q wechat_cli.py wechat_decrypt_core scripts
+      - name: Skill assets integrity
         run: python scripts/check_repo.py

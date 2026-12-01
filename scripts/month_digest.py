@@ -1,11 +1,11 @@
 """Build per-day digests of WeChat messages for a month.
 
 Usage:
-    python tools/month_digest.py --month 2026-11 [--out runtime/november]
+    python scripts/month_digest.py --month 2026-11 [--out runtime/november]
 
 The digest is what an agent reads to reconstruct a person's work log: noise
-communities and纯寒暄 are dropped, everything else keeps speaker + time so the
-work narrative stays verifiable.
+sessions and pure acknowledgements are dropped, everything else keeps speaker
++ time so the work narrative stays verifiable.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

@@ -24,9 +24,10 @@
   "workday": true,
   "submitted": true,
   "chars": 96,
-  "toast_confirmed": true,
-  "screenshot": "runtime/2026-11-30/submitted.png",
-  "fallback": false,
+  "delivery": "dingtalk-mcp",
+  "mcp_tool": "<创建日志工具名>",
+  "template": "日报 / 今日完成工作",
+  "verified_by_query": true,
   "notes": ""
 }
 ```

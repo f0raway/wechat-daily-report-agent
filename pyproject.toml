@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wechat-daily-report-agent"
-version = "1.0.0"
-description = "Prompt-driven WeChat-to-DingTalk daily report agent: thin data CLI, living prompt assets, computer-use delivery, and a self-improving scheduled workflow."
+version = "2.0.0"
+description = "WorkBuddy Skill that generates DingTalk daily reports from local WeChat 4.x messages via a dedicated CLI and a DingTalk log MCP."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -14,8 +14,6 @@ dependencies = [
 
 [project.optional-dependencies]
 zstd = ["zstandard>=0.22"]
-# GUI delivery layer: screenshots + clipboard verification (tools/)
-report = ["Pillow>=10"]
 
 [project.scripts]
 wechat-cli = "wechat_cli:main"

@@ -4,5 +4,4 @@ pycryptodome>=3.19,<4
 # Optional: decompress zstd message bodies (WeChat 4.x compresses some payloads)
 zstandard>=0.22
 
-# Delivery layer (tools/win_input.py, tools/submit_reports.py): screenshots & toast detection
-Pillow>=10
+# 日报投递由钉钉日志 MCP 完成，无本地 GUI / 截图依赖。
