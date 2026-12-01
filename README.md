@@ -45,7 +45,7 @@
 
 **① 下载并双击**
 
-从 [GitHub 下载 ZIP](https://github.com/f0raway/wechat-daily-report-agent/archive/refs/heads/main.zip)
+从 [GitHub 下载 ZIP](https://github.com/f0raway/wechat-daily-report-agent/archive/refs/heads/master.zip)
 解压到固定目录，双击 **`setup.cmd`**。
 它会自动装好 Python 环境、依赖、把 Skill 装进 WorkBuddy、注册后台密钥守护进程、
 跑全面体检，并生成一份按你电脑路径写好的 **`NEXT_STEPS.md`**。
