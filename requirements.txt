@@ -4,4 +4,4 @@ pycryptodome>=3.19,<4
 # Optional: decompress zstd message bodies (WeChat 4.x compresses some payloads)
 zstandard>=0.22
 
-# 日报投递由钉钉日志 MCP 完成，无本地 GUI / 截图依赖。
+# 日报投递走 WorkBuddy 钉钉连接器（dws report），无需额外依赖、无需 Node.js。

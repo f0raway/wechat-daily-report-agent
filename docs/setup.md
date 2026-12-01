@@ -5,7 +5,7 @@
 
 文档导航：
 [INSTALL.md](INSTALL.md) 零基础安装 ·
-[DINGTALK-MCP.md](DINGTALK-MCP.md) 钉钉凭证逐点击 ·
+[DINGTALK-MCP.md](DINGTALK-MCP.md) 启用钉钉连接器 ·
 [AUTOMATION.md](AUTOMATION.md) 定时任务 ·
 [FAQ.md](FAQ.md) 常见问题 ·
 [PRIVACY.md](PRIVACY.md) 隐私合规 ·
@@ -15,10 +15,11 @@
 
 | 环节 | 由谁完成 |
 | --- | --- |
-| Python/Node 检测、建 venv、装依赖、安装 Skill、生成私有清单、注册守护进程、体检 | `setup.cmd` → `scripts/setup.py` |
-| 生成并合并 `~/.workbuddy/mcp.json` | `scripts/configure_dingtalk.py` |
+| Python 检测、建 venv、装依赖、安装 Skill、生成私有清单、注册守护进程、体检 | `setup.cmd` → `scripts/setup.py` |
+| 检测钉钉连接器 / 登录态 / 模板，自动生成 `report.local.json`（含接收人） | `scripts/setup.py` |
+| 草稿 → `dws report` 的 contents JSON | `scripts/build_contents.py` |
 | 生成带实际路径的定时任务话术 | `setup.py` 输出 `AUTOMATION_PROMPT.local.md` |
-| 安装 Python / Node.js、申请钉钉凭证、信任连接器、创建定时任务、首次审阅 | 人工，见上述文档 |
+| 安装 Python、启用钉钉连接器并登录、创建定时任务、首次审阅 | 人工，见上述文档 |
 
 ## 要求
 
@@ -26,9 +27,9 @@
 | --- | --- |
 | 系统 | Windows 10 / 11（64 位） |
 | 微信 | 4.x 已登录且正在运行 |
-| 钉钉日志 MCP | 已连接可用：能查询模板、查询已发日志、创建日志（见 `references/dingtalk-mcp.md`） |
+| 钉钉 | WorkBuddy「钉钉」连接器已连接并登录；企业里存在日报模板 |
 | Python | 3.10+（实测 3.13） |
-| 权限 | 一次管理员授权（用于读微信进程内存） |
+| 权限 | 一次本机管理员授权（用于读微信进程内存）；**钉钉侧无需企业管理员** |
 
 ## 安装
 
@@ -72,6 +73,7 @@ CLI 的所有默认路径按**脚本所在目录**解析（不是当前工作目
 | 密钥文件 | `<仓库>/wechat_keys.json` |
 | 明文库 | `<仓库>/wechat_decrypted/` |
 | 运行产物 | `<仓库>/runtime/` |
+| 投递配置 | `<仓库>/report.local.json` |
 
 可用环境变量覆盖：`WECHAT_CLI_HOME`、`WECHAT_CLI_DB_DIR`、`WECHAT_CLI_DECRYPTED_DIR`、
 `WECHAT_CLI_KEYS`、`WECHAT_CLI_FORMAT`。
@@ -83,32 +85,52 @@ python wechat_cli.py fetch --since 2026-11-30 --format md --limit 0
 ```
 
 应输出 Markdown 格式的聊天记录（stdout 只有数据，日志在 stderr）。
-若返回 `{"ok": false, "error": {...}}`，按 `error.code` 与 `error.hint` 处理，见 `docs/troubleshooting.md`。
+若返回 `{"ok": false, "error": {...}}`，按 `error.code` 与 `error.hint` 处理，见 `troubleshooting.md`。
 
-## 投递层：接通钉钉日志 MCP
+## 投递层：WorkBuddy 钉钉连接器
 
-日报**只通过钉钉日志 MCP 提交**，不使用 computer use、桌面窗口、剪贴板或截图，因此
-不再需要「桌面未锁屏 / 钉钉客户端已登录 / 主窗口坐标校准」这些前置条件。
+日报**只通过连接器提供的 `dws report` 提交**，不使用 computer use、桌面窗口、剪贴板或截图，
+因此不再需要「桌面未锁屏 / 钉钉客户端已登录 / 主窗口坐标校准」这些前置条件。
 
-两种方式任选其一：
+启用方式（一次）：左下角「+」→ 连接器管理 → 启用「钉钉」→ 本人登录授权 → 重启 WorkBuddy。
 
-1. 聊天窗口左下角「+」→ 连接器管理 → 启用钉钉相关连接器并授权；
-2. 按所选实现的官方文档，在 `~/.workbuddy/mcp.json` 的 `mcpServers` 中新增一项，
-   再到连接器管理页右上角「自定义连接器」入口点击「信任」启用。
+验证：
 
-已知实现（工具名不同，Skill 在运行时发现并适配）：`dingtalk-log-mcp`、`dws-cli-mcp`、
-钉钉官方 `dws` 经 `mcp__im__run`。完整适配表与配置示例见 `references/dingtalk-mcp.md`。
+```bash
+dws doctor --format json
+dws profile list --format json
+dws report template list --format json
+dws report template get --name "日报" --format json
+dws report outbox list --format json
+```
 
-接通后的验证标准：能列出工具、能查到「日报」模板详情（拿到「今日完成工作」的准确字段名）、
-能查到已发日志列表。三者通过即视为投递层就绪。
-MCP 不可用时 Skill 会记录失败原因并结束，**不会回退到桌面控制**。
+`dws --help` 的「Discovered MCP Services」里应列出 `report  钉钉日志（OA 周报应用 / 日志模版填报）`。
 
-> 2026-12-01 检查：本机 `~/.workbuddy/mcp.json` 不存在、无钉钉连接器、会话内无钉钉日志工具，
-> 投递层尚未接通，需要按上面任一方式连接一次。
+本地配置 `report.local.json`（安装器自动生成，不入库）：
+
+```json
+{
+  "templateName": "日报",
+  "toUserIds": ["<接收人 userId>"],
+  "toChat": false
+}
+```
+
+`--to-user-ids` 必填：无接收人时服务端返回成功但日志对任何人都不可见。
+默认值来自 `dws contact user get-self` 的 `orgMasterUserId`，可改成直属上级
+（用 `dws contact +lookup --name "姓名" --format json` 查 userId）。
+
+> **不需要**：开放平台企业内部应用、Client ID / Client Secret / CorpId、
+> `qyapi_report_query` / `qyapi_report_manage` 权限、Node.js、`~/.workbuddy/mcp.json`。
+> 那些属于「自建应用直调 OpenAPI」的另一条通道，详见 `references/dingtalk-mcp.md` 第一节。
+
+命令、字段动态查询、dry-run、回读校验的完整说明见 `references/dingtalk-mcp.md`。
+连接不可用时 Skill 会记录失败原因并结束，**不会回退到桌面控制**。
 
 ## 安全
 
-- `wechat_keys.json`、`wechat_decrypted/`、`runtime/` 等同于全部聊天记录，已在 `.gitignore` 中忽略。
+- `wechat_keys.json`、`wechat_decrypted/`、`runtime/`、`*.local.md`、`*.local.json` 含真实数据，已在 `.gitignore` 中忽略。
 - 密钥提取是只读内存扫描，不注入、不修改微信文件、不联网。
 - 守护进程不监听端口、不发网络请求。
+- 钉钉连接器凭据由 WorkBuddy 托管，本项目不读取、不打印、不上传。
 - 仅用于导出本人账号的本地数据。

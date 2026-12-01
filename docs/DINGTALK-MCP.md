@@ -1,262 +1,160 @@
-# 接通钉钉日志 MCP（逐点击指南）
+# 接通钉钉日志（一次授权，约 2 分钟）
 
-> 这是整个项目里**唯一需要申请凭证**的一步，也是唯一可能需要同事配合的一步。
-> 只需做一次，之后每天自动提交。
-> 全程约 10 分钟。请严格按顺序做，每一步都写了「看到什么算成功」。
-
----
-
-## 先选一条路
-
-| 路径 | 适合谁 | 需要管理员吗 | 要装 Node.js 吗 |
-| --- | --- | --- | --- |
-| **A · WorkBuddy 官方钉钉连接器**（最省事） | 连接器列表里能看到「钉钉」的人 | 通常不需要，扫码授权即可 | 不需要 |
-| **B · 自建钉钉企业内部应用**（最通用） | 列表里没有钉钉连接器的人 | ⚠️ **需要**（或让管理员帮你建） | 需要 |
-| **C · 公司已有的 MCP 服务地址** | 公司 IT 已提供远程 MCP URL | 视公司而定 | 不需要 |
-
-**先看一眼路径 A**：WorkBuddy 左下角「+」→「连接器管理」，找有没有钉钉相关条目。
-有就走 A，没有就走 B。
+> **不需要企业管理员，不需要申请凭证，不需要装 Node.js，不需要改配置文件。**
+> WorkBuddy 里自带的「钉钉」连接器，用你自己的钉钉账号登录一次就能提交日志。
 
 ---
 
-## ⚠️ 如果你不是企业管理员
+## 先说清楚：之前文档里那个「需要管理员」的说法是错的
 
-钉钉日志接口要求应用具备「日志查询 / 日志管理」权限，
-**普通员工在开放平台没有创建应用的入口**。两种办法：
+旧版本曾写「钉钉日志 API 需要企业管理员权限，并申请 `qyapi_report_query` / `qyapi_report_manage`」。
+那是**另一条通道**的要求，本项目不用它：
 
-1. 请管理员把你的账号加为**开发者角色**（OA 管理后台 → 设置 → 权限管理 → 管理组 → 添加开发者权限）；
-2. 或者把下面这段**直接转发给管理员**，请他帮你建好应用并把 3 个值发给你：
-
-> 帮我建一个钉钉企业内部应用，用于我自己自动填写钉钉日报（只操作我本人的日志）。
-> 需要：
-> ① 在 open.dingtalk.com → 开发者后台 → 应用开发 → 企业内部应用 → 创建应用（H5 微应用即可）；
-> ② 在「权限管理」里申请这两个权限：`qyapi_report_query`（日志查询）、`qyapi_report_manage`（日志管理）；
-> ③ 把「凭证与基础信息」页的 **Client ID**（原 AppKey）、**Client Secret**（原 AppSecret）和 **CorpId** 发给我；
-> ④ 确认钉钉日志里已有「日报」模板，并告诉我模板的准确名称。
-> 只需要这两个权限，不要开其它权限。谢谢！
-
-> 官方依据：钉钉开放平台《日志数据自动化集成》明确要求
-> 「企业管理员或子管理员权限」并申请上述两个权限：
-> <https://open.dingtalk.com/document/app/log-api-use-cases>
-
----
-
-# 路径 A · 官方连接器（最简单）
-
-1. WorkBuddy 左下角点「**+**」→ 打开「**连接器管理**」。
-2. 找到钉钉 / 钉钉日志相关的条目，点「**启用**」。
-3. 按提示用**你自己的钉钉账号扫码或登录授权**。
-4. 看到状态变成「已连接 / connected」，重启一次 WorkBuddy。
-5. 验证：对 WorkBuddy 说
-   > 列出当前可用的钉钉日志相关工具，并查一下「日报」模板的详情
-
-   能列出工具、能看到模板字段，就算成功。
-
-✅ 成功后跳到本文最后「四、验证与验收」。
-❌ 如果列表里根本没有钉钉，改走路径 B。
-
----
-
-# 路径 B · 自建企业内部应用（逐点击）
-
-## B0 · 前置检查
-
-- [ ] 你是企业管理员，或已按上文拿到管理员给的 3 个值
-- [ ] 已按 [INSTALL.md](INSTALL.md) 第 2 步装好 **Node.js**（`node --version` 有输出）
-- [ ] 钉钉里**已存在日报模板**：钉钉 → 工作台 → 日志 → 模板管理，
-      记下模板的**准确名称**（常见为「日报」）和「今日完成工作」这类字段名
-- [ ] 已双击过 `setup.cmd`
-
-> Skill 运行时会自己调用「查询模板详情」拿准确字段名，所以你不必把字段名抄给我，
-> 但**模板必须存在**，否则创建日志会失败。
-
-## B1 · 创建应用，拿到 Client ID 与 Client Secret
-
-1. 浏览器打开 <https://open.dingtalk.com/>，点右上角「**登录**」，用**管理员**钉钉扫码登录。
-2. 如果提示选择组织，选你要写日报的那家公司（选错了应用会建到别的企业下）。
-3. 进入「**开发者后台**」（顶部导航或首页入口）。首次进入可能要同意开发者协议，按提示确认。
-4. 左侧菜单「**应用开发**」→「**企业内部应用**」→「**钉钉应用**」→ 点「**创建应用**」。
-5. 弹窗里填：
-   - 应用名称：随便填，例如 `我的日报助手`
-   - 应用描述：例如 `自动填写本人工作日报`
-   - 应用图标：按要求传一张图（JPG/PNG、240×240 以上、1:1、2MB 内）
-   - 应用类型：选 **H5 微应用**（够用了）
-6. 点「**确定创建**」。
-7. 进入应用详情页，左侧点「**凭证与基础信息**」（有的版本叫「基础信息 → 应用凭证」）。
-8. 记下这两个值：
-
-| 页面上显示 | 旧教程里的叫法 | 你要填给向导的 |
+| | 本项目用的 | 旧文档误以为是 |
 | --- | --- | --- |
-| **Client ID** | AppKey / SuiteKey | `DINGTALK_APP_KEY` |
-| **Client Secret** | AppSecret / SuiteSecret | `DINGTALK_APP_SECRET` |
+| 通道 | **WorkBuddy 钉钉连接器**（官方集成） | 自己去钉钉开放平台建一个企业应用 |
+| 身份 | 你本人登录钉钉 | 一个企业内部应用 |
+| 凭证 | WorkBuddy 帮你保管，不用你管 | 要自己拿 Client ID / Client Secret / CorpId |
+| 权限 | 连接器已经处理好 | 要管理员申请 `qyapi_report_query`（查日志）+ `qyapi_report_manage`（管日志） |
+| 额外软件 | 无 | 自建 MCP 通常还要 Node.js / `npx` |
 
-> ⚠️ 新版后台把 AppKey/AppSecret 改名成了 Client ID / Client Secret，
-> **是同一样东西**，不要以为找错了页面。Client Secret 通常默认打码，点「显示/复制」才能拿到。
+`qyapi_report_query` / `qyapi_report_manage` 是钉钉开放平台给**企业自建应用**分配的权限点 code
+（官方文档：<https://open.dingtalk.com/document/app/log-api-use-cases>），
+只有「自己写程序直接调开放平台 API」时才需要管理员开通。**普通员工用 WorkBuddy 连接器完全不涉及这些。**
 
-9. 同一页（或右上角头像下拉）找到 **CorpId**（形如 `dingxxxxxxxx`），一并复制。
+> 如果你在别的项目里看到「必须管理员才能自动写日报」，那多半说的是上面那条自建应用通道。
+> 本项目的门槛只有：你的 WorkBuddy 里能启用「钉钉」，且你在钉钉里能正常写日志。
 
-✅ 看到这 3 个值就成功了。⚠️ 它们等同于账号密码，只发给你自己，别贴到群或 Issue。
+---
 
-## B2 · 申请两个日志权限（最容易漏）
+## 第 1 步 · 启用钉钉连接器（点两下）
 
-1. 还是应用详情页，左侧点「**权限管理**」。
-2. 在权限搜索框里分别输入并申请：
+1. 看 WorkBuddy 聊天窗口**左下角**，点「**+**」。
+2. 打开「**连接器管理**」（有的版本叫「连接器 / Connectors」）。
+3. 找到「**钉钉**」，点「**启用**」。
+4. 按提示用**你自己的钉钉账号**扫码或登录授权。
+5. 看到状态变成「**已连接 / connected**」就成功了。
+6. 如果刚启用，**重启一次 WorkBuddy**（让新能力加载进来）。
 
-| 权限点 code | 名称 | 作用 |
-| --- | --- | --- |
-| `qyapi_report_query` | 企业员工日志读权限 | 查询模板详情、查询我已发出的日志（**幂等与回读校验靠它**） |
-| `qyapi_report_manage` | 员工日志数据管理权限 | 创建日志（**提交日报靠它**） |
+**看到什么算成功**：界面里「钉钉」显示已连接；下面第 3 步的三条命令都能正常返回。
 
-3. 点「**申请权限**」/「立即开通」。多数权限「无需审批」，点完即生效；若显示待审批，找管理员批一下。
+> 找不到「钉钉」？先更新 WorkBuddy 到最新版。仍没有就说明你所在环境的连接器列表被管理员限制了，
+> 可以提 Issue 反馈；**不需要**为此去申请开放平台应用凭证。
 
-> 官方权限清单：<https://open.dingtalk.com/document/development/permission-pointp-mapping-document>
+---
 
-✅ 两个权限状态都变成「已开通」才算成功。**只开这两个就够，别全开**（最小权限原则）。
+## 第 2 步 · 确认钉钉里有「日报」模板
 
-## B3 · 检查安全设置（可选但会坑人）
+打开钉钉 →「工作台」→「日志」，看有没有一个叫「**日报**」的模板（有的公司叫「工作日报」「日报（2026）」等）。
 
-应用详情页 →「**安全设置**」→「**IP 白名单**」：
-- 如果**没启用**白名单：不用动，最省事。
-- 如果**已启用**：需要把你电脑当前的**公网出口 IP** 加进去，否则调用会被拒。
-  本机跑的话，换网络（家里/公司/热点）后 IP 会变，需要重新加。
-  不确定就先**不要启用**白名单。
+- 有：记下**准确名字**，第 3 步会用到。
+- 没有：请公司管理员在钉钉日志里建一个模板 —— 这是「建模板」，不是「申请 API 权限」，一般公司本来就有。
 
-## B4 · 查一下你自己的 userId（多数情况可留空）
+> 模板里通常有「今日完成工作」「明日计划」「工作心得体会」这类字段。
+> 字段名不用你抄，Skill 每次运行会自己查。
 
-部分 MCP 实现创建日志时要传 `userid`。获取方式（任选）：
-- 钉钉 OA 管理后台 → 通讯录 → 找到你自己 → 成员详情里的「UserID」；
-- 或让 MCP 的「获取用户个人信息」类工具查当前用户；
-- 或用公司 IT 给你的工号对应值。
+---
 
-> 向导里这一项**可以留空**，很多实现会自动识别当前用户。
-> 只有当创建日志报 `userid 不存在` / 日志发到别人名下时，才回来填。
+## 第 3 步 · 三条命令验证（可让 WorkBuddy 帮你跑）
 
-## B5 · 运行配置向导（不用手写 JSON）
-
-在项目文件夹地址栏输入 `cmd` 回车（会打开命令行并定位到当前目录），然后运行：
+在项目文件夹地址栏输入 `cmd` 回车（会打开命令行并定位到当前目录），依次运行：
 
 ```bash
-python scripts/configure_dingtalk.py
+dws doctor --format json
+dws profile list --format json
+dws report template list --format json
 ```
 
-向导会依次问你：
-
-| 它问什么 | 你怎么答 |
+| 命令 | 看到什么算成功 |
 | --- | --- |
-| 选择实现 `0/1/2/3` | 输入 `1`（dingtalk-log-mcp，最常用），回车 |
-| AppKey / AppSecret / CorpId | 把 B1 拿到的 3 个值依次**右键粘贴**后回车 |
-| userId（可留空） | 直接回车，或填 B4 查到的值 |
-| 确认写入 `[y/N]` | 输入 `y` 回车 |
+| `dws doctor` | `5 pass · 0 fail`，登录状态「已登录」 |
+| `dws profile list` | 有一条 `status: active`、`isOrgCurrent: true`，能看到你的公司和姓名 |
+| `dws report template list` | `success: true`，`items` 里有「日报」这个名字和一串 `report_template_id` |
 
-AppSecret 输入时**屏幕不显示是正常的安全设计**，粘贴完直接回车即可。
+也可以直接对 WorkBuddy 说：
 
-**看到什么算成功**：最后出现
-`配置已写入：C:\Users\你的用户名\.workbuddy\mcp.json`。
+> 帮我跑一下 `dws doctor`、`dws profile list` 和 `dws report template list`，告诉我钉钉日志能不能用
 
-向导做了这些事（这就是为什么不要手写 JSON）：
-- 自动备份原配置为 `mcp.json.bak.时间戳`；
-- **只新增/更新 `dingtalk-log` 这一项，完整保留你已有的其它 MCP 服务**；
-- 不把凭证打印到屏幕或写进任何日志；
-- 参数按所选实现生成，不用你猜 `env` 里该填哪些键。
+**不需要**去开放平台、不需要拿任何密钥、不需要改 `mcp.json`。
 
-想看当前配置（凭证自动打码）：
+---
 
-```bash
-python scripts/configure_dingtalk.py --show
-```
+## 第 4 步 · 确认日报发给谁（安装器已自动填好）
 
-## B6 · 在 WorkBuddy 里「信任」启用
-
-1. WorkBuddy 左下角「**+**」→「**连接器管理**」。
-2. 右上角找「**自定义连接器**」入口（或直接看新增的 MCP 列表）。
-3. 找到 `dingtalk-log`，点「**信任**」启用。
-4. **重启一次 WorkBuddy**（新加的 MCP 需要重启才会加载）。
-5. 如果列表里没出现，检查：
-   - `~/.workbuddy/mcp.json` 是否真的存在（路径是用户目录下，不是项目目录）；
-   - JSON 是否合法（用 `--show` 验证，语法错会明确报错）；
-   - Node.js 是否装好并重启过 WorkBuddy。
-
-## B7 · 手工写法（高级用户，可跳过）
-
-不想用向导的话，参考 [`config/mcp.dingtalk.example.json`](../config/mcp.dingtalk.example.json)，
-把 `mcpServers` 里那一项合并进 `~/.workbuddy/mcp.json`：
+钉钉日志必须指定接收人，否则「提交成功」但谁都看不到。
+`setup.cmd` 会自动从通讯录取一个默认值，写进项目目录里的 **`report.local.json`**：
 
 ```json
 {
-  "mcpServers": {
-    "dingtalk-log": {
-      "command": "npx",
-      "args": ["-y", "dingtalk-log-mcp"],
-      "env": {
-        "DINGTALK_APP_KEY": "<Client ID>",
-        "DINGTALK_APP_SECRET": "<Client Secret>",
-        "DINGTALK_CORP_ID": "<CorpId>"
-      }
-    }
-  }
+  "templateName": "日报",
+  "toUserIds": ["一串数字，接收人的 userId"],
+  "toChat": false
 }
 ```
 
-> 不同实现的环境变量名/参数可能不同，**以该实现的官方 README 为准**
-> （npm 版：<https://www.npmjs.com/package/dingtalk-log-mcp>）。
-> 路径 C（公司提供的远程 MCP）则用 `url` + `headers`，按 IT 给的说明填。
+- 默认值是**企业主管理员**的 userId（多数情况下能看到日志）。
+- 想发给自己的直属上级：对 WorkBuddy 说
+  > 用 `dws contact +lookup --name "上级姓名" --format json` 查一下 userId，帮我写进 `report.local.json` 的 `toUserIds`
+- `templateName` 要和第 2 步看到的模板名**一字不差**。
+
+> `report.local.json` 含你公司的 userId，已被 `.gitignore` 忽略，不会上传到 GitHub。
+> 模板 ID、字段名不用填 —— Skill 每次运行会动态查，模板改版也不会失效。
+
+一键体检可以随时复核：
+
+```bash
+python scripts/setup.py --check
+```
+
+第 7 项「钉钉日志（连接器）」显示 `[OK]` 就说明这一层通了。
 
 ---
 
-# 三、Skill 是如何使用它的
-
-接通之后，Skill 每次运行会（详见 `references/dingtalk-mcp.md`）：
-
-1. **运行时发现**当前可用的钉钉日志工具（不写死某一家工具名）；
-2. 调用「查询模板详情」拿到「今日完成工作」的**准确字段名**；
-3. 调用「查询我发出的日志」做**幂等检查**，当天已有日报就跳过，绝不重复提交；
-4. 调用「创建日志」提交草稿全文，「明日计划」「工作心得体会」留空；
-5. 再次「查询我发出的日志」**回读校验**内容一致 —— 这是成功的唯一判据。
-
-所以「能查到已发日志」这件事很重要，`qyapi_report_query` 不能省。
-
----
-
-# 四、验证与验收
-
-按顺序做，全部通过才算接通：
+## 验证与验收（首次使用建议全做一遍）
 
 | # | 操作 | 通过标准 |
 | --- | --- | --- |
-| 1 | `python scripts/setup.py --check` | 第 7 项 `钉钉日志 MCP` 显示 `[OK]` |
-| 2 | `python scripts/configure_dingtalk.py --show` | 能看到 `dingtalk-log` 且凭证被打码显示 |
-| 3 | 重启 WorkBuddy 后对它说「列出可用的钉钉日志工具」 | 能列出工具（如 `mcp_dingtalk-log_createReport`） |
-| 4 | 对它说「查一下『日报』模板详情」 | 能返回模板字段列表 |
-| 5 | 对它说「查我最近 7 天发出的日志」 | 能返回列表（哪怕是空的，说明权限通了） |
-| 6 | 按 [INSTALL.md](INSTALL.md) 第 7 步手动跑一次并审阅草稿 | 提交后能查到当天新日志，内容一致 |
+| 1 | `python scripts/setup.py --check` | 「钉钉日志（连接器）」`[OK]` |
+| 2 | `dws report template get --name "日报" --format json` | 返回 `report_template_fields`，能看到「今日完成工作」 |
+| 3 | `dws report outbox list --format json` | 能返回列表（哪怕是空的，说明查询通了） |
+| 4 | 对 WorkBuddy 说「按 SKILL.md 跑一次今天的日报，先别提交，把草稿给我看」 | 生成 `runtime/<日期>/draft.md` |
+| 5 | 确认草稿没问题后说「提交」 | `result.json` 里 `submitted: true`、`verified_by_query: true` |
 
-第 6 步之前，请务必先人工过目草稿内容。
+第 4、5 步的**第一次人工审阅很重要**：确认没把私人事项、群名、手机号写进去，再放手让它每天自动跑。
 
 ---
 
-# 五、报错对照表
+## 报错对照表
 
 | 报错 / 现象 | 原因 | 怎么办 |
 | --- | --- | --- |
-| `permission deny` / `权限不足` / `无权限调用该接口` | B2 两个权限没申请或未生效 | 回「权限管理」确认 `qyapi_report_query` + `qyapi_report_manage` 都是「已开通」；等 2~5 分钟再试 |
-| `不在 IP 白名单` / 调用被拒 | B3 白名单启用但没加本机公网 IP | 先关闭白名单，或把当前公网出口 IP 加进去 |
-| `template not found` / 模板不存在 | 钉钉里没有对应模板，或模板名不一致 | 到钉钉「日志 → 模板管理」确认模板**准确名称**；Skill 以模板名为准 |
-| 字段不存在 / 内容写进别的字段 | 模板字段名不同（如叫「本日工作」） | Skill 会查模板详情拿字段名；仍报错就让 agent 把实际字段名打印出来，按 `references/feedback.md` 记一条经验 |
-| `'npx' 不是内部或外部命令` | 没装 Node.js 或 WorkBuddy 没重启 | 按 [INSTALL.md](INSTALL.md) 第 2 步装 LTS 版，装完**重启 WorkBuddy** |
-| 工具列表里完全没有钉钉 | 没点「信任」/ 没重启 / `mcp.json` 路径错 | 检查 B6；`mcp.json` 必须在 `C:\Users\<你>\.workbuddy\mcp.json` |
-| `mcp.json 不是合法 JSON` | 手工编辑时少了逗号/括号 | 用向导重新生成（会备份原文件），或 `python -m json.tool <路径>` 检查 |
-| `userid 不存在` / 日志发到别人名下 | userId 填错 | 按 B4 重新查；或清掉 `DINGTALK_USER_ID` 让实现自动识别 |
-| 提交后查不到新日志 | 只开了 manage 没开 query，或回读时间范围不对 | 确认两个权限都开了；检查查询的时间范围是否覆盖当天 |
-| 同一天出现两份日报 | 幂等检查没生效 | 确认 `qyapi_report_query` 可用；检查 `runtime/<日期>/result.json` |
+| `'dws' 不是内部或外部命令` | 钉钉连接器没启用，或 WorkBuddy 版本过旧 | 左下角「+」→ 连接器管理启用钉钉，重启 WorkBuddy |
+| `dws doctor` 显示未登录 / 钥匙串异常 | 登录态过期 | 在连接器里重新登录钉钉账号 |
+| `report` 不在 `dws --help` 的服务列表里 | 连接器版本过旧 | 更新 WorkBuddy；或让 WorkBuddy 执行 `dws upgrade` |
+| `template not found` / 模板名对不上 | 模板名写错了 | `dws report template list` 看真实名字，改 `report.local.json` 的 `templateName` |
+| 字段不存在 / 内容写进别的字段 | 模板字段和常见名字不同 | Skill 会 `template get` 拿真实字段名；仍报错就让 agent 把实际字段打印出来，按 `references/feedback.md` 记一条经验 |
+| `--to-user-ids` 被拒 / 查不到新日志 | 没填接收人，或 userId 无效 | 检查 `report.local.json`；用 `dws contact +lookup --name "姓名"` 查有效 userId |
+| `confirmation_required` | 写操作需要确认 | 按提示确认一次，不要盲目加 `--yes` 绕过 |
+| 同一天出现两份日报 | 提交前没查「我发出的」 | Skill 会用 `dws report outbox list` 做幂等；检查 `runtime/<日期>/result.json` |
+| 提示「权限不足」 | 多半是走了自建应用通道，或企业禁用了你提交日志 | **先确认没去申请 AppKey/Secret**；本项目用连接器，不需要那些。再看企业是否给你开了「写日志」权限 |
 
-更多见 [troubleshooting.md](troubleshooting.md)「投递层」与 [FAQ.md](FAQ.md)。
+更多见 [troubleshooting.md](troubleshooting.md) 与 [FAQ.md](FAQ.md)。
 
 ---
 
-# 六、安全须知
+## 安全须知
 
-- `~/.workbuddy/mcp.json` 含 **Client Secret**，等同密码：不要提交到 Git、不要发群里、不要贴进 Issue。
-  本项目已把 `mcp.json.bak.*` 加入 `.gitignore`。
-- 只申请两个日志权限，遵循最小权限原则。
-- 凭证可以随时撤销：在开放平台删除该应用，或重置 Client Secret 后重新跑向导。
-- 本项目**只提交日报正文**，不上传聊天原文、联系人、群名或密钥，详见 [PRIVACY.md](PRIVACY.md)。
+- 连接器凭据由 WorkBuddy 保存在**本机加密凭据后端**，本项目不读取、不打印、不上传。
+- 唯一离开电脑的内容是「日报正文」这一段文字，发到你自己的钉钉日志。
+- 本项目**不需要**你创建钉钉企业内部应用，也就不需要保管 Client Secret。
+- 详见 [PRIVACY.md](PRIVACY.md)。
+
+---
+
+## 附：给开发者的一条说明（普通用户可跳过）
+
+钉钉确实还有一条「企业自建应用 + OpenAPI」通道，需要管理员申请
+`qyapi_report_query` / `qyapi_report_manage`、保管 Client ID / Client Secret。
+如果你是在别的运行环境（没有 WorkBuddy 钉钉连接器）里想复用本项目的提示词，
+那属于自行接入的范畴，可参考 `references/dingtalk-mcp.md` 第一节的通道对比自行适配；
+**本项目主流程不依赖它，也不要求普通用户配置它。**

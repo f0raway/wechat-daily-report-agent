@@ -8,7 +8,7 @@ body:
       value: |
         请先运行 `python scripts/setup.py --check`，把输出里 `[WARN]` / `[FAIL]` 那几行贴过来。
 
-        ⚠️ **不要粘贴**聊天记录、密钥、`Client Secret`、真实姓名、群名或含真实信息的截图。
+        ⚠️ **不要粘贴**聊天记录、密钥、真实姓名、群名、userId 或含真实信息的截图。
         只贴 `error.code` / `error.hint` 与脱敏后的报错文字。详见 docs/PRIVACY.md。
   - type: dropdown
     id: stage
@@ -16,10 +16,10 @@ body:
       label: 卡在哪一步
       options:
         - 下载 / 双击 setup.cmd
-        - 安装 Python 或 Node.js
+        - 安装 Python
         - 管理员授权 / 密钥守护进程
-        - 申请钉钉企业内部应用凭证
-        - 配置 mcp.json / 信任连接器
+        - 启用钉钉连接器 / dws 命令
+        - report.local.json / 接收人配置
         - 创建定时任务
         - 第一次试跑 / 日报内容
         - 其它
@@ -29,11 +29,10 @@ body:
     id: env
     attributes:
       label: 环境
-      description: 系统版本、微信版本、Python 版本、是否企业管理员、用的是哪种钉钉 MCP
+      description: 系统版本、微信版本、Python 版本、WorkBuddy 版本、钉钉连接器是否已连接
       placeholder: |
-        Windows 11 / 微信 4.1.15 / Python 3.13 / Node 22
-        是否企业管理员：否（管理员代建应用）
-        钉钉 MCP：dingtalk-log-mcp（npm 版）
+        Windows 11 / 微信 4.1.15 / Python 3.13 / WorkBuddy 最新版
+        钉钉连接器：已连接（dws doctor 5 pass 0 fail）
     validations:
       required: true
   - type: textarea
@@ -48,7 +47,7 @@ body:
     id: error
     attributes:
       label: 报错原文（脱敏）
-      description: error.code / error.hint，或钉钉返回的权限/模板类错误文字
+      description: error.code / error.hint，或 dws 返回的模板 / 接收人类错误文字
       render: shell
   - type: textarea
     id: tried

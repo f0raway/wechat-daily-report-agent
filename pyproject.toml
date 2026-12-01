@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wechat-daily-report-agent"
-version = "3.0.0"
-description = "A WorkBuddy Skill that writes your work daily report for you at 17:30: read local WeChat 4.x messages via a dedicated CLI, summarise them with living prompts, and submit through a DingTalk log MCP. One-click setup for non-technical users."
+version = "3.1.0"
+description = "A WorkBuddy Skill that writes your work daily report at 17:30: read local WeChat 4.x messages via a dedicated CLI, summarise them with living prompts, and submit through the built-in DingTalk connector (dws report). One-click setup, no enterprise admin or app credentials needed."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

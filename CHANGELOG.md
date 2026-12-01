@@ -2,6 +2,29 @@
 
 ## Skill 版本
 
+- **v3.1 · 2026-12-01** — **重要纠错：投递通道改为 WorkBuddy 内置钉钉连接器（dws report），清除错误门槛。**
+  - **纠错**：v3.0 把「企业管理员权限 + 申请 `qyapi_report_query` / `qyapi_report_manage` +
+    自建应用 Client ID / Client Secret + Node.js + 手写 `~/.workbuddy/mcp.json`」写成普通用户必需步骤。
+    实证后确认：那属于**「企业自建应用直调钉钉 OpenAPI」通道**；
+    WorkBuddy 内置「钉钉」连接器以**当前登录用户**身份调用，个人授权一次即可，全部都不需要。
+  - 实证依据：`dws --help` 列出 `report  钉钉日志（OA 周报应用 / 日志模版填报）`；
+    `dws doctor` 5 pass / 0 fail；`dws profile list` 有活跃 profile；
+    `dws report template list` 返回 7 个真实模板（含「日报」）；
+    `dws report template get --name "日报"` 返回「今日完成工作 / 明日计划 / 工作心得体会」；
+    `dws report outbox list` 能读到本人已发日报；
+    `dws report entry submit --dry-run --yes` 参数校验通过（`executed: false`）。
+  - `references/dingtalk-mcp.md` 重写：两条通道对比表、`dws report` 完整命令清单、
+    `--to-user-ids` **必填**（无接收人时服务端返回成功但日志对谁都不可见）、
+    `--contents-file` 处理中文长文本、`--dry-run` 预览、`+report-latest` 回读校验、真实排错表。
+  - 新增 `scripts/build_contents.py`（草稿 + 模板字段 → contents JSON，纯格式转换）
+    与 `report.local.example.json`；删除误导性的 `scripts/configure_dingtalk.py`、
+    `config/mcp.dingtalk.example.json` 与整个「申请凭证」章节。
+  - `setup.py` 体检项由「Node.js / mcp.json」改为 `dws doctor` / `profile list` /
+    `template list`，并自动生成 `report.local.json`（模板名 + 默认接收人 userId）。
+  - README / INSTALL / DINGTALK-MCP / FAQ / PRIVACY / setup / troubleshooting / AUTOMATION /
+    AUTOMATION_PROMPT / CONTRIBUTING / Issue 模板全面清除错误门槛，改为「启用连接器点两下」。
+  - `SKILL.md` 第 4 步改为确定的 `dws report` 命令；`references/learnings.md` 追加
+    L-024～L-028 并标注 L-021 / L-023 已被取代；定时任务 prompt 同步更新。
 - **v3.0 · 2026-12-01** — 按「面向广大普通打工人的 GitHub 开源项目」重新打磨：
   **能自动化的全部自动化，必须手工的全部写清步骤**。
   - 新增 **`setup.cmd` + `scripts/setup.py`**：一键完成 Python/Node 检测、独立 venv、依赖安装、
@@ -18,9 +41,10 @@
     增强 `docs/setup.md` / `docs/troubleshooting.md` 的导航与安装类排错。
   - README 重写为产品首页：价值主张、效果示例、3 步上手、自动化 vs 手工清单、
     适用/不适用人群、文档导航；补 badges、`CONTRIBUTING.md`、2 个 Issue 表单。
-  - 核实并固化钉钉日志 API 的真实前置条件：需企业管理员权限、
-    `qyapi_report_query` / `qyapi_report_manage` 两个权限、新后台字段名为
-    **Client ID / Client Secret**（旧称 AppKey / AppSecret）、npm 版需 Node.js、需已存在日报模板。
+  - ~~核实并固化钉钉日志 API 的前置条件：企业管理员权限、`qyapi_report_query` /
+    `qyapi_report_manage`、Client ID / Client Secret、Node.js~~
+    **⚠️ 此条已于 v3.1 证明是通道混淆导致错误，已从文档中全部删除**：
+    那些是「自建应用直调 OpenAPI」的要求，不适用于 WorkBuddy 内置钉钉连接器。
   - `scripts/check_repo.py` 增加新资产清单与文档相对链接检查；CI 增加 JSON 模板与向导可运行性校验；
     `.gitignore` 排除 `NEXT_STEPS.md` 与 `mcp.json.bak.*`。
   - **数据层 `wechat_cli.py` 与 `wechat_decrypt_core/` 未改动**；`SKILL.md` / `references/` 规则未改动。
@@ -51,4 +75,5 @@
 - 2026-11-30 · 定时任务已启用：工作日 17:30（周一至周五）；法定节假日与调休由 agent 运行时判断跳过
 - 2026-12-01 · 架构定型为 Skill + 钉钉日志 MCP；投递层尚未接通 MCP（本机无 mcp.json / 无钉钉连接器），待用户连接后首次运行
 - 2026-12-01 · v3.0 面向普通用户重做安装体验；本机验证 compileall / check_repo / setup --check / 配置向导均通过
+- 2026-12-01 · v3.1 纠错：实证 WorkBuddy 钉钉连接器可提交日志（dws doctor 5 pass、模板/发件箱可读、dry-run 通过），删除管理员与凭证门槛
 ```

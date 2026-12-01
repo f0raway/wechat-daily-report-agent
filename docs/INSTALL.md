@@ -1,8 +1,8 @@
 # 零基础安装指南
 
-> 这份文档假设你**没用过命令行、没装过 Python、不懂 MCP**。
+> 这份文档假设你**没用过命令行、没装过 Python、不懂钉钉连接器**。
 > 每一步都写清楚了「点哪里」「输入什么」「看到什么算成功」「失败了怎么办」。
-> 全程约 15 分钟，其中一次性配置约 10 分钟，之后每天 17:30 日报自己写好。
+> 全程约 10 分钟，之后每天 17:30 日报自己写好。
 
 ---
 
@@ -13,10 +13,10 @@
 | 电脑 | **Windows 10 / 11**（macOS / Linux 暂不支持，因为要读 Windows 版微信的本地数据库） |
 | 微信 | 电脑版 **微信 4.x**，且已登录、平时开着 |
 | 钉钉 | 公司用钉钉「日志」功能，并且**已经有一个日报模板**（一般叫「日报」） |
-| WorkBuddy | 已安装并登录；定时任务由它触发 |
-| 权限 | ⚠️ **钉钉日志接口需要企业管理员权限**。如果你不是管理员，看 [DINGTALK-MCP.md](DINGTALK-MCP.md) 里那段可以直接转发给管理员的话 |
+| WorkBuddy | 已安装并登录；能启用「钉钉」连接器；定时任务由它触发 |
+| 权限 | 装 `setup.cmd` 时会弹**一次本机管理员授权**（读微信内存用）。**钉钉侧不需要企业管理员权限** |
 
-不满足上面任意一条，建议先别装，避免白折腾。最常见的卡点是最后一条。
+不满足上面任意一条，建议先别装，避免白折腾。
 
 ---
 
@@ -26,19 +26,21 @@
 
 | 环节 | 谁来做 |
 | --- | --- |
-| 检测 Python / Node.js、创建独立 Python 环境 | ✅ 自动 |
+| 检测 Python、创建独立 Python 环境 | ✅ 自动 |
 | 安装 Python 依赖 | ✅ 自动 |
 | 把 Skill 装进 WorkBuddy 的 skills 目录 | ✅ 自动 |
 | 生成本地私有文件、运行目录 | ✅ 自动 |
+| 检测钉钉连接器、查模板、**自动填好日报接收人** | ✅ 自动 |
 | 注册微信密钥守护进程 | ✅ 自动（会弹**一次**管理员授权，点「是」即可） |
 | 全面体检、生成你的专属待办清单 | ✅ 自动 |
-| 生成钉钉 MCP 配置文件 | ✅ 自动（`configure_dingtalk.py` 向导，只需粘贴 3 个值） |
 | 生成定时任务配置话术 | ✅ 自动（路径已填好，复制粘贴即可） |
-| 安装 Python / Node.js | 📖 手工，见下面第 1、2 步（有详细步骤） |
-| 申请钉钉企业内部应用凭证 | 📖 手工，见 [DINGTALK-MCP.md](DINGTALK-MCP.md)（**逐点击**） |
-| 在 WorkBuddy 里「信任」启用连接器 | 📖 手工，点两下，见 [DINGTALK-MCP.md](DINGTALK-MCP.md) |
+| 安装 Python | 📖 手工，见下面第 1 步（有详细步骤） |
+| 启用钉钉连接器并登录 | 📖 手工，点两下，见 [DINGTALK-MCP.md](DINGTALK-MCP.md) |
 | 让 WorkBuddy 建定时任务 | 📖 手工，复制一句话，见 [AUTOMATION.md](AUTOMATION.md) |
 | 第一次审阅日报草稿 | 📖 手工，强烈建议做一次 |
+
+> **不需要**：申请钉钉企业内部应用凭证、找企业管理员、装 Node.js、手写 `mcp.json`。
+> 这几项曾被旧版文档误写成必需步骤，v3.1 已更正。
 
 ---
 
@@ -82,22 +84,11 @@ git clone https://github.com/f0raway/wechat-daily-report-agent.git
 6. **关掉之前开着的黑窗口，重新开一个**（环境变量要重新加载），再输一次
    `python --version` 确认能看到版本号。
 
----
-
-## 第 2 步 · 安装 Node.js（只在用 npm 版钉钉 MCP 时需要）
-
-钉钉日志 MCP 的社区实现是用 `npx` 启动的，需要 Node.js。
-如果你打算用 **WorkBuddy 官方钉钉连接器**，可以跳过这一步。
-
-1. 打开 <https://nodejs.org/>
-2. 下载左边那个 **LTS**（长期支持版），不要选右边 Current
-3. 双击 `.msi`，**一路点 Next**，全部保持默认即可
-4. 装完**重启一次 WorkBuddy**（让新加的环境变量生效）
-5. 验证：新开一个 `cmd` 窗口，输入 `node --version`，看到 `v22.x.x` 之类就对了
+> 只需要 Python。**不用装 Node.js**，钉钉日志走 WorkBuddy 自带的连接器。
 
 ---
 
-## 第 3 步 · 双击 `setup.cmd`（大部分事情在这里自动完成）
+## 第 2 步 · 双击 `setup.cmd`（大部分事情在这里自动完成）
 
 1. 打开第 0 步解压出来的文件夹
 2. **双击 `setup.cmd`**
@@ -110,18 +101,21 @@ git clone https://github.com/f0raway/wechat-daily-report-agent.git
    👉 **点「是」**。这是读取微信进程内存所必需的**唯一一次**管理员授权，以后永久不用再点。
    > 为什么必须授权：微信把聊天数据库加密了，密钥只存在于正在运行的微信进程内存里，
    > 读取它一次需要高权限。之后守护进程会维持密钥，日常读消息不需要管理员权限。
-5. 跑完窗口最后会显示 `Setup finished`，并提示你去看 **`NEXT_STEPS.md`**。
+5. 跑完窗口最后会提示你去看 **`NEXT_STEPS.md`**。
 
-**看到什么算成功**：窗口里第 8 项「全面体检」出现 `数据层 ready = true`，
-并且 `keys_file` 那一行显示 `26/26 salts covered`（数字可能不同，前后两个数一样就行）。
+**看到什么算成功**：窗口里「全面体检」出现 `数据层 ready = true`，
+并且 `keys_file` 那一行显示 `26/26 salts covered`（数字可能不同，前后两个数一样就行）；
+「钉钉日志（连接器）」那一节显示 `[OK]`。
 如果 `ready = false`，看窗口里 `[WARN]` 那几行的提示，或翻到本文最后一节。
 
-> `NEXT_STEPS.md` 是脚本**按你电脑的实际路径**生成的专属清单，
-> 里面只剩 3 件事要做。它含本机路径，已被 `.gitignore` 忽略，不会被上传。
+> 安装器会自动检测钉钉连接器、读取你的通讯录，并生成 `report.local.json`
+> （含日报模板名与接收人）。这个文件含你公司的 userId，已被 `.gitignore` 忽略，不会上传。
+
+> `NEXT_STEPS.md` 是脚本**按你电脑的实际路径**生成的专属清单，里面只剩 2～3 件事要做。
 
 ---
 
-## 第 4 步 · 填一下「哪些事不能写进日报」（推荐，2 分钟）
+## 第 3 步 · 填一下「哪些事不能写进日报」（推荐，2 分钟）
 
 安装脚本已经帮你从模板复制了一份 `private-topics.local.md`。
 用记事本打开它，按里面的说明填入你自己的私人事项关键词，例如：
@@ -142,19 +136,32 @@ git clone https://github.com/f0raway/wechat-daily-report-agent.git
 
 ---
 
-## 第 5 步 · 接通钉钉日志 MCP
+## 第 4 步 · 启用钉钉连接器（约 2 分钟）
 
 👉 **照着 [DINGTALK-MCP.md](DINGTALK-MCP.md) 做**，那一篇是逐点击的。
 
-简单说三件事：拿到 3 个凭证 → 运行 `python scripts/configure_dingtalk.py` 让向导自动写配置 →
-在 WorkBuddy 连接器管理里点「信任」。
+简单说只有三下：
 
-> 这一步是唯一需要「企业管理员」配合的地方。不是管理员也没关系，
-> 那篇文档里有一段可以直接复制转发给管理员的话。
+1. WorkBuddy 左下角「**+**」→「**连接器管理**」→ 找到「**钉钉**」→ 点「**启用**」
+2. 用**你自己的钉钉账号**扫码 / 登录授权
+3. 看到「已连接」，重启一次 WorkBuddy
+
+然后让 WorkBuddy 帮你跑（或自己在 `cmd` 里跑）三条验证命令：
+
+```bash
+dws doctor --format json
+dws profile list --format json
+dws report template list --format json
+```
+
+三条都正常返回就通了。**不需要管理员、不需要任何凭证、不需要装 Node.js。**
+
+> 如果 `setup.cmd` 当时显示「钉钉日志（连接器）」是 `[WARN]`，说明你还没做这一步；
+> 启用后重新跑一次 `python scripts/setup.py --check` 即可，安装器会自动补生成 `report.local.json`。
 
 ---
 
-## 第 6 步 · 让 WorkBuddy 帮你建定时任务
+## 第 5 步 · 让 WorkBuddy 帮你建定时任务
 
 👉 **照着 [AUTOMATION.md](AUTOMATION.md) 做**。最省事的做法：
 
@@ -164,7 +171,7 @@ git clone https://github.com/f0raway/wechat-daily-report-agent.git
 
 ---
 
-## 第 7 步 · 第一次先人工过目（重要）
+## 第 6 步 · 第一次先人工过目（重要）
 
 不要一上来就全自动。先对 WorkBuddy 说：
 
@@ -231,6 +238,15 @@ python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/s
 </details>
 
 <details>
+<summary><strong>体检里「钉钉日志（连接器）」显示 WARN</strong></summary>
+
+说明钉钉连接器还没启用或没登录。按第 4 步做一次，再跑
+`python scripts/setup.py --check`。
+如果提示 `'dws' 不是内部或外部命令`，重启一次 WorkBuddy 再试。
+见 [DINGTALK-MCP.md](DINGTALK-MCP.md) 报错对照表。
+</details>
+
+<details>
 <summary><strong>体检里 wechat_process 显示 WARN / Weixin.exe not running</strong></summary>
 
 把电脑版微信打开并登录，再跑一次 `python scripts/setup.py --check`。
@@ -248,7 +264,7 @@ python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/s
 <summary><strong>定时任务到点没反应</strong></summary>
 
 依次检查：电脑是否开机/未休眠、WorkBuddy 是否在运行、任务状态是否 `ACTIVE`、
-钉钉 MCP 是否还连着、Skill 目录有没有被移动。见 [AUTOMATION.md](AUTOMATION.md)。
+钉钉连接器是否还连着、Skill 目录有没有被移动。见 [AUTOMATION.md](AUTOMATION.md)。
 </details>
 
 更多问题见 [FAQ.md](FAQ.md) 与 [troubleshooting.md](troubleshooting.md)。
@@ -258,11 +274,10 @@ python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/s
 ## 不想用了 / 彻底卸载
 
 1. 让 WorkBuddy 把定时任务删除或改成 `PAUSED`。
-2. 删除密钥守护进程：管理员终端里运行
+2. 在 WorkBuddy「连接器管理」里停用「钉钉」（可选）。
+3. 删除密钥守护进程：管理员终端里运行
    `python wechat_cli.py service remove`
-3. 删除整个项目文件夹（聊天数据 `wechat_keys.json`、`wechat_decrypted/`、`runtime/`
-   都在这个文件夹里，删掉即彻底清除）。
-4. 若配置过 MCP，运行 `python scripts/configure_dingtalk.py --remove dingtalk-log`，
-   并删掉 `~/.workbuddy/mcp.json` 里的凭证。
+4. 删除整个项目文件夹（聊天数据 `wechat_keys.json`、`wechat_decrypted/`、`runtime/`、
+   `report.local.json` 都在这个文件夹里，删掉即彻底清除）。
 
 隐私与合规说明见 [PRIVACY.md](PRIVACY.md)。

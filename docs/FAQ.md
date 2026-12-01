@@ -14,8 +14,8 @@
 所以你改一句话就能调整行为，不用改代码、不用重新部署。
 
 **Q：要花钱吗？**
-项目本身 MIT 免费。钉钉企业内部应用与日志 API 属于钉钉开放平台能力，
-是否收费/有调用额度取决于你的钉钉版本与企业配置，请咨询管理员。
+项目本身 MIT 免费。钉钉日志是公司已有的功能，用 WorkBuddy 内置钉钉连接器调用，
+不需要额外购买或开通开放平台应用。
 
 **Q：支持 macOS / Linux 吗？**
 暂不支持。密钥提取依赖 Windows 版微信 4.x 的进程内存与本地数据库布局。
@@ -31,8 +31,21 @@
 
 ## 安装与权限
 
+**Q：需要钉钉企业管理员权限吗？**
+**不需要。** 这是最容易被误导的一点。用 WorkBuddy 内置「钉钉」连接器，
+本人登录授权一次就能提交日志。详见 [DINGTALK-MCP.md](DINGTALK-MCP.md) 开头。
+
+**Q：`qyapi_report_query` / `qyapi_report_manage` 是什么？**
+它们是钉钉开放平台给「企业自建应用」分配的**权限点 code**，只有你自己写程序
+直接调钉钉 OpenAPI 时才需要管理员申请。本项目走的是官方连接器通道，
+**完全用不上这两个权限**，也不需要 Client ID / Client Secret / CorpId。
+
+**Q：要装 Node.js、要改 `mcp.json` 吗？**
+都不用。连接器由 WorkBuddy 自带，凭据由它托管在本机加密凭据后端。
+
 **Q：为什么要管理员授权？会不会有风险？**
-微信把本地聊天库加密了，密钥只在运行中的 `Weixin.exe` 内存里，读取一次需要高权限。
+这里的「管理员」指**你自己电脑的 Windows 管理员**，只用于读微信进程内存一次。
+微信把本地聊天库加密了，密钥只在运行中的 `Weixin.exe` 内存里。
 授权只用于「注册一个登录时自动运行的后台守护任务」，**只读扫描内存、不注入、不改微信文件**。
 之后日常读消息不需要管理员权限。详见 [PRIVACY.md](PRIVACY.md)。
 
@@ -46,47 +59,48 @@
 
 **Q：公司电脑没有管理员权限怎么办？**
 密钥提取那一步需要本机管理员。请找 IT 协助，或改用有权限的个人电脑。
+（这与钉钉企业管理员是两回事，钉钉侧不需要任何管理员配合。）
 
 **Q：双击 setup.cmd 一闪而过 / 报找不到 Python**
 见 [INSTALL.md](INSTALL.md) 第 1 步：重装 Python 并**勾选 `Add python.exe to PATH`**，
 装完重新打开命令行窗口。
-
-**Q：提示要装 Node.js，但我不用命令行开发**
-npm 版钉钉日志 MCP 由 `npx` 启动，需要 Node.js。
-去 <https://nodejs.org/> 下载 LTS 版一路下一步，装完重启 WorkBuddy 即可。
-如果你的 WorkBuddy 里有官方钉钉连接器，就不需要装。
 
 ---
 
 ## 钉钉日志
 
 **Q：日报会发到哪？发给谁？**
-发到你自己的钉钉「日志」里，按你企业模板的默认接收人配置。
-工具不会乱填接收人；不确定的字段沿用模板/企业默认。
+发到你自己的钉钉「日志」里，接收人由 `report.local.json` 的 `toUserIds` 指定。
+安装器会自动取一个默认值（企业主管理员），你可以改成直属上级：
+让 WorkBuddy 跑 `dws contact +lookup --name "姓名" --format json` 查到 userId 后写进去。
+
+**Q：为什么必须填接收人？**
+钉钉服务端在没接收人时**仍会返回提交成功，但日志对任何人都不可见**。
+所以 `dws report entry submit` 强制要求 `--to-user-ids`。缺这个值，Skill 会停下不提交，不会瞎填。
 
 **Q：会重复发两份吗？**
-不会。提交前会调用「查询我发出的日志」做幂等检查，当天已有日报直接跳过；
+不会。提交前会用 `dws report outbox list` 查「我发出的」做幂等检查，当天已有日报直接跳过；
 `runtime/<日期>/result.json` 也会记录 `submitted: true`，双保险。
 
 **Q：怎么确认真的发出去了？**
-提交后**再次查询已发日志**，确认当天这条存在且「今日完成工作」内容与草稿逐字一致。
+提交后用 `dws report +report-latest` 回读，确认最新一篇存在且「今日完成工作」内容与草稿逐字一致。
 `result.json` 里的 `verified_by_query: true` 就是成功标志。
 
 **Q：「明日计划」「工作心得体会」会填吗？**
 不填，保持空白。只填「今日完成工作」一个字段。
 
-**Q：我不是钉钉企业管理员，能用吗？**
-需要管理员配合一次：要么给你开发者角色，要么按
-[DINGTALK-MCP.md](DINGTALK-MCP.md) 里那段话请管理员建好应用并把 3 个值给你。
-之后就不需要管理员了。
-
 **Q：钉钉里模板字段名和文档不一样怎么办？**
-没关系。Skill 运行时会调用「查询模板详情」拿准确字段名，不靠猜。
+没关系。Skill 每次运行都会 `dws report template get` 拿准确字段名，不靠猜。
+实测同一账号下「日报」叫「今日完成工作」，「日报（2026）」叫「今日完成」。
 如果仍报字段错误，让 agent 把实际字段名打印出来，并按
 `references/feedback.md` 记成一条经验，下次自动适配。
 
-**Q：报 `permission deny` / 查不到工具 / `npx` 找不到**
-见 [DINGTALK-MCP.md](DINGTALK-MCP.md) 第五节「报错对照表」，逐条有解法。
+**Q：模板改版了要改配置吗？**
+不用。模板 ID 与字段名都是每次运行动态查询的，不写死、不缓存。
+
+**Q：报 `'dws' 不是内部或外部命令` / 查不到工具**
+说明钉钉连接器没启用或 WorkBuddy 版本过旧。左下角「+」→ 连接器管理启用钉钉，
+重启 WorkBuddy。见 [DINGTALK-MCP.md](DINGTALK-MCP.md) 报错对照表。
 
 ---
 
@@ -144,4 +158,4 @@ agent 会把它变成永久规则。
 2. 看 `runtime/<日期>/result.json` 的 `notes` / `skipped`。
 3. 对照 [troubleshooting.md](troubleshooting.md) 与 [DINGTALK-MCP.md](DINGTALK-MCP.md) 报错表。
 4. 还不行就提 Issue：**只贴 `error.code` / `error.hint` 和脱敏后的报错文字**，
-   不要附聊天记录、密钥、Client Secret 或截图里的真实姓名（见 [PRIVACY.md](PRIVACY.md)）。
+   不要附聊天记录、密钥或截图里的真实姓名（见 [PRIVACY.md](PRIVACY.md)）。

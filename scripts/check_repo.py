@@ -24,12 +24,12 @@ REQUIRED = [
     "references/dingtalk-mcp.md",
     "references/wechat-cli.md",
     "references/automation.md",
-    # One-click automation (v3.0)
+    # One-click automation
     "setup.cmd",
     "scripts/setup.py",
-    "scripts/configure_dingtalk.py",
+    "scripts/build_contents.py",
     "AUTOMATION_PROMPT.md",
-    "config/mcp.dingtalk.example.json",
+    "report.local.example.json",
     # Docs for non-technical users
     "docs/INSTALL.md",
     "docs/DINGTALK-MCP.md",
@@ -63,6 +63,7 @@ SKILL_REFERENCES = [
     "references/dingtalk-mcp.md",
     "references/wechat-cli.md",
     "private-topics.local.md",
+    "report.local.json",
 ]
 
 GITIGNORE_MUST_CONTAIN = [
@@ -70,17 +71,19 @@ GITIGNORE_MUST_CONTAIN = [
     "wechat_decrypted/",
     "runtime/",
     "*.local.md",
+    "*.local.json",
     "NEXT_STEPS.md",
-    "mcp.json.bak.*",
 ]
 
-# v2.0 dropped GUI delivery entirely. These must not come back.
+# Obsolete delivery layers / misleading self-built-app config must not come back.
 FORBIDDEN = [
     "tools/clipboard.py",
     "tools/win_input.py",
     "tools/submit_reports.py",
     "docs/computer-use.md",
     "agent/PROMPT.md",
+    "scripts/configure_dingtalk.py",
+    "config/mcp.dingtalk.example.json",
 ]
 
 # Markdown files whose relative links must resolve (ordinary users follow these).
@@ -121,7 +124,7 @@ def main() -> int:
 
     for rel in FORBIDDEN:
         if (ROOT / rel).exists():
-            problems.append(f"obsolete GUI/prompt file still present: {rel}")
+            problems.append(f"obsolete / misleading file still present: {rel}")
 
     skill = ROOT / "SKILL.md"
     if skill.is_file():
@@ -137,7 +140,7 @@ def main() -> int:
         for rel in SKILL_REFERENCES:
             if rel not in text:
                 problems.append(f"SKILL.md no longer references {rel}")
-        for marker in ("钉钉日志 MCP", "wechat_cli.py", "不使用 computer use"):
+        for marker in ("dws report", "wechat_cli.py", "不使用 computer use"):
             if marker not in text:
                 problems.append(f"SKILL.md lost its core instruction: {marker}")
     else:
@@ -153,9 +156,9 @@ def main() -> int:
         problems.append("missing .gitignore")
 
     try:
-        json.loads((ROOT / "config/mcp.dingtalk.example.json").read_text(encoding="utf-8"))
+        json.loads((ROOT / "report.local.example.json").read_text(encoding="utf-8"))
     except Exception as exc:
-        problems.append(f"config/mcp.dingtalk.example.json invalid: {exc}")
+        problems.append(f"report.local.example.json invalid: {exc}")
 
     problems.extend(check_links())
 
@@ -166,7 +169,7 @@ def main() -> int:
     print(
         f"OK: {len(REQUIRED)} required files, {len(SKILL_REFERENCES)} SKILL.md references, "
         f"{len(FORBIDDEN)} obsolete paths absent, frontmatter valid, "
-        f"{len(LINKED_DOCS)} docs links checked, MCP template valid JSON"
+        f"{len(LINKED_DOCS)} docs links checked, local config template valid JSON"
     )
     return 0
 

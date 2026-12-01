@@ -24,9 +24,10 @@
   "workday": true,
   "submitted": true,
   "chars": 96,
-  "delivery": "dingtalk-mcp",
-  "mcp_tool": "<创建日志工具名>",
+  "delivery": "dingtalk-connector/dws-report",
+  "tool": "dws report entry submit",
   "template": "日报 / 今日完成工作",
+  "report_id": "<返回里的 reportId>",
   "verified_by_query": true,
   "notes": ""
 }

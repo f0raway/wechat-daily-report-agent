@@ -1,0 +1,7 @@
+{
+  "_comment": "复制为 report.local.json（安装器 setup.cmd 会自动生成，含你企业的真实接收人 userId）。*.local.json 已被 .gitignore 忽略，绝不入库。",
+  "templateName": "日报",
+  "toUserIds": ["<接收人 userId，可由 dws contact +lookup --name 姓名 查到>"],
+  "toChat": false,
+  "_notes": "templateName 必须与 dws report template list 里的名字一致；toUserIds 至少 1 个，否则日志提交后对任何人都不可见。模板 ID 与字段名由 Skill 每次运行时动态查询，不写在这里。"
+}

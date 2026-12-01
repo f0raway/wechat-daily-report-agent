@@ -34,7 +34,7 @@
 | --- | --- |
 | 只影响「写什么」 | 只加一条 learnings |
 | 影响「先做什么、后做什么」 | 同步改 `SKILL.md` 与 `references/automation.md`，`CHANGELOG.md` 记一行，版本号 +1 |
-| 影响「调用哪个 MCP 工具 / 字段」 | 更新 `references/dingtalk-mcp.md` 的适配表，并加一条 learnings |
+| 影响「调用哪个 dws 命令 / 字段」 | 先 `dws schema report --compact` 核对真实签名，更新 `references/dingtalk-mcp.md`，并加一条 learnings |
 | 影响「CLI 输出什么」 | 才动 `wechat_cli.py` / `wechat_decrypt_core/`，并在 CHANGELOG 说明原因 |
 
 尽量让改动停在提示词层——这是本项目的基本原则。
@@ -67,4 +67,4 @@
 
 ## 版本
 
-当前 Skill 版本 `v2.0`（2026-12-01）。版本号写在 `SKILL.md` 的迭代记录与 `CHANGELOG.md`，每次流程改动 +1。
+当前 Skill 版本 `v3.1`（2026-12-01）。版本号写在 `SKILL.md` 的迭代记录与 `CHANGELOG.md`，每次流程改动 +1。

@@ -9,7 +9,8 @@ Designed for people who have never used a terminal:
 
 Everything that CAN be automated is automated here. The only steps left for a
 human are listed at the end and written to NEXT_STEPS.md:
-  1. connect a DingTalk log MCP (needs your own enterprise app credentials)
+  1. enable the built-in DingTalk connector in WorkBuddy and sign in (one click,
+     NO enterprise admin / app credentials / Node.js / mcp.json needed)
   2. ask WorkBuddy to create the 17:30 schedule (one sentence to paste)
   3. review the first draft before it goes live
 
@@ -20,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +31,9 @@ ROOT = Path(__file__).resolve().parent.parent
 IS_WIN = sys.platform == "win32"
 SKILL_NAME = "wechat-daily-report"
 VENV = ROOT / ".venv"
+# On Windows the DingTalk connector exposes a .CMD launcher; resolve it once.
+DWS = shutil.which("dws") or "dws"
+DWS_AVAILABLE = shutil.which("dws") is not None
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -80,6 +83,20 @@ def run(cmd: list[str], *, cwd: Path | None = None, timeout: int = 300) -> subpr
         return subprocess.CompletedProcess(cmd, 127, "", str(exc))
 
 
+def dws(*args: str, timeout: int = 90) -> subprocess.CompletedProcess:
+    return run([DWS, *args], timeout=timeout)
+
+
+def dws_json(*args: str, timeout: int = 90) -> dict | list | None:
+    r = dws(*args, "--format", "json", timeout=timeout)
+    if r.returncode != 0:
+        return None
+    try:
+        return json.loads(r.stdout)
+    except Exception:
+        return None
+
+
 def tail(text: str, n: int = 6) -> str:
     lines = [ln for ln in (text or "").splitlines() if ln.strip()]
     return " | ".join(lines[-n:])[:600]
@@ -88,35 +105,20 @@ def tail(text: str, n: int = 6) -> str:
 # --------------------------------------------------------------------------
 # individual steps
 # --------------------------------------------------------------------------
-def check_python() -> tuple[bool, bool]:
-    """Return (python_ok, node_ok)."""
+def check_python() -> bool:
     line("1/8  运行环境")
-    python_ok = True
     if sys.version_info < (3, 10):
         bad("Python 版本过低", f"当前 {sys.version.split()[0]}，需要 3.10 或更高")
         print("       安装地址：https://www.python.org/downloads/")
         print("       安装时务必勾选 「Add python.exe to PATH」，然后重新双击 setup.cmd")
-        python_ok = False
-    else:
-        ok("Python 版本", sys.version.split()[0])
+        return False
+    ok("Python 版本", sys.version.split()[0])
     if not IS_WIN:
         warn("当前不是 Windows", "微信 4.x 桌面版与密钥提取仅支持 Windows 10/11")
         print("       本脚本仍可完成体检，但取数功能需要在 Windows 上运行。")
     else:
         ok("操作系统", "Windows")
-
-    # npm-based DingTalk log MCP servers are launched with `npx`, which needs Node.js.
-    node_ok = False
-    node = run(["node", "--version"], timeout=30)
-    if node.returncode == 0:
-        ok("Node.js（钉钉日志 MCP 需要）", node.stdout.strip())
-        node_ok = True
-    else:
-        warn("未检测到 Node.js", "npm 版钉钉日志 MCP 需要它")
-        print("       安装地址：https://nodejs.org/  → 下载 LTS 版 → 一路下一步")
-        print("       装完重启一次 WorkBuddy 再运行 python scripts/setup.py --check")
-        print("       若你用的是 WorkBuddy 官方钉钉连接器，则不需要 Node.js。")
-    return python_ok, node_ok
+    return True
 
 
 def venv_python() -> Path | None:
@@ -191,7 +193,7 @@ IGNORE = shutil.ignore_patterns(
     ".git", ".venv", "venv", "__pycache__", "*.pyc",
     "runtime", "wechat_decrypted", "wechat_keys.json",
     "daemon.log*", "daemon_status.json", "*.png", "*.jpg",
-    "NEXT_STEPS.md",
+    "NEXT_STEPS.md", "*.local.md", "*.local.json",
 )
 
 
@@ -245,7 +247,7 @@ def prepare_local_files(check_only: bool, skill_root: Path) -> None:
     elif example.is_file():
         shutil.copyfile(example, private)
         ok("已从模板生成私人事项清单", str(private))
-        print("       稍后按 docs/INSTALL.md 第 4 步填入你自己的关键词即可。")
+        print("       稍后按 docs/INSTALL.md 第 3 步填入你自己的关键词即可。")
     else:
         warn("模板文件缺失，跳过", str(example))
 
@@ -295,7 +297,6 @@ def register_daemon(py: Path | None, check_only: bool, no_daemon: bool) -> bool:
     print("       这是读取微信进程内存所必需的唯一一次授权，之后永久免授权。")
     r = run([py, str(ROOT / "wechat_cli.py"), "--format", "json", "service", "install", "--wait", "40"], timeout=240)
     # UAC child processes may write to their own console; never trust stdout alone.
-    # Always re-read the real task state.
     after = run([py, str(ROOT / "wechat_cli.py"), "--format", "json", "service", "status"], timeout=90)
     try:
         st = json.loads(after.stdout)
@@ -307,29 +308,129 @@ def register_daemon(py: Path | None, check_only: bool, no_daemon: bool) -> bool:
         return True
     warn("未能自动注册守护进程", tail(r.stderr) or tail(r.stdout) or "请查看上面的输出")
     print("       手动兜底：双击本目录下的 install-daemon.cmd，弹窗点「是」。")
-    print("       说明见 docs/INSTALL.md 第 3 步。")
+    print("       说明见 docs/INSTALL.md 第 2 步。")
     return False
 
 
-def check_mcp() -> bool:
-    line("7/8  钉钉日志 MCP")
-    cfg = Path.home() / ".workbuddy" / "mcp.json"
-    if not cfg.is_file():
-        warn("尚未配置钉钉日志 MCP", f"缺 {cfg}")
-        return False
+def _read_report_config(skill_root: Path) -> dict | None:
+    path = skill_root / "report.local.json"
+    if not path.is_file():
+        return None
     try:
-        data = json.loads(cfg.read_text(encoding="utf-8"))
-        servers = data.get("mcpServers", {}) or {}
-    except Exception as exc:
-        bad("mcp.json 不是合法 JSON", str(exc))
-        return False
-    matched = [n for n in servers if any(k in n.lower() for k in ("dingtalk", "ding", "report", "日志"))]
-    if matched:
-        ok("检测到钉钉相关 MCP 配置", ", ".join(matched))
-        print("       记得在 WorkBuddy「连接器管理」里点「信任」启用，见 docs/DINGTALK-MCP.md。")
-        return True
-    warn("mcp.json 存在但没有钉钉日志相关服务", ", ".join(servers) or "(空)")
-    return False
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception:
+        return None
+
+
+def check_dingtalk(check_only: bool, skill_root: Path) -> tuple[bool, bool]:
+    """Return (connector_ready, report_config_ready).
+
+    Uses the WorkBuddy DingTalk connector (dws), NOT a self-built enterprise
+    app. No admin rights / app credentials / Node.js / mcp.json involved.
+    """
+    line("7/8  钉钉日志（WorkBuddy 钉钉连接器）")
+    if not DWS_AVAILABLE:
+        warn("未检测到 dws（钉钉连接器未启用）", f"PATH 里找不到 {DWS}")
+        print("       打开 WorkBuddy 左下角「+」→ 连接器管理 → 启用「钉钉」并登录，然后重启 WorkBuddy。")
+        print("       不需要企业管理员、不需要申请凭证、不需要装 Node.js。见 docs/DINGTALK-MCP.md。")
+        return False, False
+
+    ver = dws("--version", timeout=60)
+    ok("dws 可用", (ver.stdout or "").strip().splitlines()[0] if ver.returncode == 0 else "已找到")
+
+    doctor = dws("doctor", timeout=90)
+    if doctor.returncode == 0 and "0 fail" in (doctor.stdout or ""):
+        ok("钉钉登录与环境自检", "doctor 通过（0 fail）")
+        doctor_ok = True
+    else:
+        warn("钉钉自检未通过", tail(doctor.stdout) or tail(doctor.stderr))
+        print("       多半是登录态过期：在连接器里重新登录钉钉账号。")
+        doctor_ok = False
+
+    profile = dws_json("profile", "list")
+    profile_ok = False
+    if isinstance(profile, dict) and profile.get("currentProfile"):
+        cur = profile["currentProfile"]
+        item = next((p for p in profile.get("profiles", []) if p.get("profile") == cur), None)
+        if item:
+            ok("当前钉钉账号", f"{item.get('corpName', '')} / {item.get('userName', '')}")
+            profile_ok = True
+    if not profile_ok:
+        warn("未读到活跃的钉钉 profile", "请在连接器里登录钉钉账号")
+
+    templates = dws_json("report", "template", "list")
+    template_name = "日报"
+    templates_ok = False
+    if isinstance(templates, dict) and isinstance(templates.get("items"), list):
+        items = templates["items"]
+        names = [str(i.get("report_template_name", "")) for i in items if isinstance(i, dict)]
+        ok("日志模板可读", f"共 {len(names)} 个，例如 {', '.join(names[:3])}")
+        if "日报" in names:
+            template_name = "日报"
+            templates_ok = True
+        else:
+            guess = next((n for n in names if "日报" in n), None)
+            if guess:
+                template_name = guess
+                templates_ok = True
+                print(f"       未找到名为「日报」的模板，将使用「{guess}」；如不对请改 report.local.json。")
+            else:
+                warn("没有找到日报类模板", "请让公司管理员在钉钉「日志 → 模板管理」建一个")
+    else:
+        warn("读不到日志模板列表", "确认钉钉连接器已连接且已登录")
+
+    # Default receiver: the org master admin, readable from the address book.
+    receiver = ""
+    me = dws_json("contact", "user", "get-self")
+    if isinstance(me, dict) and isinstance(me.get("result"), list) and me["result"]:
+        model = (me["result"][0] or {}).get("orgEmployeeModel") or {}
+        receiver = str(model.get("orgMasterUserId") or "")
+    if receiver:
+        ok("默认接收人已解析", "企业主管理员 userId（可在 report.local.json 改成直属上级）")
+    else:
+        warn("未能自动解析默认接收人", "稍后需手工填 report.local.json 的 toUserIds")
+
+    cfg = _read_report_config(skill_root)
+    if cfg is None:
+        if check_only:
+            warn("report.local.json 尚未生成", "正式安装时会自动生成（含模板名与接收人）")
+            config_ok = False
+        else:
+            data = {
+                "templateName": template_name,
+                "toUserIds": [receiver] if receiver else [],
+                "toChat": False,
+            }
+            try:
+                (skill_root / "report.local.json").write_text(
+                    json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                ok("已生成 report.local.json", f"模板「{template_name}」· 接收人 {'已填' if receiver else '待填'}")
+                print("       该文件含你公司的 userId，已被 .gitignore 忽略，不会上传。")
+            except OSError as exc:
+                bad("写入 report.local.json 失败", str(exc))
+                return False, False
+            cfg = data
+    else:
+        ok("report.local.json 已存在（保留你改过的配置）", str(skill_root / "report.local.json"))
+
+    ids = cfg.get("toUserIds") if isinstance(cfg, dict) else None
+    config_ok = bool(isinstance(ids, list) and ids and all(str(x).strip() for x in ids))
+    if not config_ok:
+        warn("接收人未配置", "缺 toUserIds 会导致日志提交后谁都看不到")
+        print("       查 userId：dws contact +lookup --name \"上级姓名\" --format json")
+        print("       填好后写进 report.local.json 的 toUserIds。")
+    if isinstance(cfg, dict) and not cfg.get("templateName"):
+        warn("模板名未配置", "report.local.json 里应有 templateName")
+        config_ok = False
+
+    ready = doctor_ok and profile_ok and templates_ok and config_ok
+    if ready:
+        ok("钉钉日志投递层就绪", "可查模板、可查已发日志、接收人已配置")
+    else:
+        print("       逐项解决办法见 docs/DINGTALK-MCP.md（不需要管理员或任何凭证）。")
+    return ready, config_ok
 
 
 def run_doctor(py: Path | None, check_only: bool) -> dict:
@@ -371,8 +472,10 @@ AUTOMATION_TEMPLATE = """把下面整段复制，发给 WorkBuddy 对话框即�
 
 你在 wechat-daily-report Skill 的根目录下工作（cwds 已指向它）。
 第一步：读取 SKILL.md，把它作为本次运行的完整作业指导书，严格按其中第 0～6 步与「约束」逐条执行。该文件是项目核心资产，每次运行都要读最新版，不要依赖记忆或缓存的旧版本；读不到就写 runtime/<TODAY>/error.log 说明原因后结束。
-执行要点（仅作提醒，以 SKILL.md 为准）：先读 references/learnings.md、references/report-rules.md 与本地 private-topics.local.md，判断今天是否法定工作日、检查是否已提交；用 wechat_cli.py fetch 取数；按规则归纳出只含「今日完成工作」的日报；按 references/dingtalk-mcp.md 发现钉钉日志 MCP 工具、查模板字段、查询已发日志做幂等、创建日志、回读校验；写 runtime/<TODAY>/result.json；最后按 references/feedback.md 把本次新经验回写 references/learnings.md。
-投递只走钉钉日志 MCP，不使用 computer use、桌面窗口、剪贴板或截图；MCP 不可用时记录失败原因并结束，不要回退到桌面控制。
+
+执行要点（仅作提醒，以 SKILL.md 为准）：先读 references/learnings.md、references/report-rules.md、本地 private-topics.local.md 与 report.local.json，判断今天是否法定工作日、检查是否已提交；用 wechat_cli.py fetch 取数；按规则归纳出只含「今日完成工作」的日报写入 draft.md；投递走 WorkBuddy 钉钉连接器的 dws report：dws doctor / template list / template get 取准确字段名、outbox list 做幂等、scripts/build_contents.py 生成 contents.json、先 --dry-run 再 dws report entry submit --to-user-ids <接收人>、最后 +report-latest 回读校验；写 runtime/<TODAY>/result.json；最后按 references/feedback.md 把本次新经验回写 references/learnings.md。
+
+投递只走钉钉连接器，不使用 computer use、桌面窗口、剪贴板或截图；连接器不可用时记录失败原因并结束，不要回退到桌面控制，也不要让用户去申请企业管理员权限或自建钉钉应用。提交必须带 --to-user-ids，缺接收人时停止。
 用户事后的纠正（例如「XX 是私人项目不要写」）优先级最高：收到后立刻转成一条 learnings 规则。一次运行只提交一份当天日报，不自行批量补写历史日期。
 
 创建好后把任务 ID 和下次运行时间告诉我。
@@ -381,51 +484,53 @@ AUTOMATION_TEMPLATE = """把下面整段复制，发给 WorkBuddy 对话框即�
 说明：定时任务里只放「读 SKILL.md」这个指针，不复制规则全文。
 以后你想改日报写法，直接改仓库里的 SKILL.md 或 references/*.md，
 下一次 17:30 自动生效，不用再改定时任务。
+
+前置：WorkBuddy「钉钉」连接器已连接并登录，report.local.json 里有接收人。
+不需要企业管理员、不需要申请凭证、不需要 Node.js、不需要 mcp.json。
 """
 
 
-def write_next_steps(skill_root: Path, *, python_ok: bool, node_ok: bool, deps_ok: bool,
-                     skill_ok: bool, daemon_ok: bool, mcp_ok: bool,
-                     doctor_ready: bool) -> None:
+def write_next_steps(skill_root: Path, *, python_ok: bool, deps_ok: bool,
+                     skill_ok: bool, daemon_ok: bool, dingtalk_ok: bool,
+                     report_ok: bool, doctor_ready: bool) -> None:
     line("生成你的专属待办清单")
     steps: list[str] = []
-    steps.append(f"# 接下来只需要做这几件事\n")
+    steps.append("# 接下来只需要做这几件事\n")
     steps.append(f"生成时间：{datetime.now():%Y-%m-%d %H:%M}\n")
     steps.append(f"Skill 目录：`{skill_root}`\n")
 
     done = []
     if python_ok: done.append("Python 环境")
-    if node_ok: done.append("Node.js")
     if deps_ok: done.append("依赖安装")
     if skill_ok: done.append("Skill 安装")
     if daemon_ok: done.append("密钥守护进程")
+    if report_ok: done.append("日报接收人配置")
     steps.append("## 已经自动帮你做好的\n")
     steps.append("- " + ("、".join(done) if done else "（本次为体检模式，未做改动）") + "\n")
 
     steps.append("\n## 还需要你做的（按先后顺序）\n\n")
     n = 0
-    if not mcp_ok:
+    if not dingtalk_ok or not report_ok:
         n += 1
-        extra = ""
-        if not node_ok:
-            extra = ("0. 先安装 Node.js（npm 版钉钉日志 MCP 需要它）：打开 "
-                     "https://nodejs.org/ 下载 LTS 版，一路下一步即可；装完重启一次 WorkBuddy。\n"
-                     "   如果你用的是 WorkBuddy 官方钉钉连接器，可跳过这一步。\n")
-        steps.append(f"""### 第 {n} 步 · 接通钉钉日志 MCP（约 10 分钟，只需一次）
+        steps.append(f"""### 第 {n} 步 · 启用钉钉连接器（约 2 分钟，只需一次）
 
-这是唯一需要申请凭证的地方，必须本人操作，我们无法代办。
-**注意**：钉钉日志接口要求「企业管理员」权限。如果你不是管理员，
-`docs/DINGTALK-MCP.md` 里有一段可以直接转发给管理员的话。
+**不需要企业管理员、不需要申请任何凭证、不需要装 Node.js、不需要改 mcp.json。**
 
-{extra}1. 打开 `docs/DINGTALK-MCP.md`，照着「申请企业内部应用」一步步点，
-   拿到 3 个值：Client ID（旧称 AppKey）、Client Secret（旧称 AppSecret）、CorpId。
-2. 回到本目录，在终端运行（会问你几个问题，粘贴刚才的 3 个值即可）：
+1. WorkBuddy 左下角「+」→「连接器管理」→ 找到「钉钉」→ 点「启用」。
+2. 用你自己的钉钉账号扫码 / 登录授权，看到「已连接」后重启一次 WorkBuddy。
+3. 重新运行 `python scripts/setup.py --check`（或直接双击 `setup.cmd`），
+   脚本会自动检测并生成 `report.local.json`（含日报模板名与接收人）。
+4. 详细逐点击步骤与报错对照见 `docs/DINGTALK-MCP.md`。
 
-       python scripts/configure_dingtalk.py
+""")
+    if not report_ok:
+        n += 1
+        steps.append(f"""### 第 {n} 步 · 确认日报发给谁
 
-   它会自动写好 `~/.workbuddy/mcp.json`，不会覆盖你已有的其它配置。
-3. 在 WorkBuddy 左下角「+」→ 连接器管理 → 右上角「自定义连接器」→ 点「信任」。
-4. 不确定成没成功：运行 `python scripts/setup.py --check` 看第 7 项。
+打开 `report.local.json`，确认 `toUserIds` 里至少有一个 userId（安装器通常已自动填好）。
+**没有接收人时钉钉会返回「提交成功」但日志谁都看不到**，所以这一步不能省。
+想改成直属上级：让 WorkBuddy 跑
+`dws contact +lookup --name "上级姓名" --format json`，把查到的 userId 填进去。
 
 """)
     n += 1
@@ -460,7 +565,8 @@ def write_next_steps(skill_root: Path, *, python_ok: bool, node_ok: bool, deps_o
 
     python scripts/setup.py --check
     python wechat_cli.py doctor --format json
-    python wechat_cli.py service status
+    dws doctor --format json
+    dws report template list --format json
 
 """)
 
@@ -479,8 +585,8 @@ def write_next_steps(skill_root: Path, *, python_ok: bool, node_ok: bool, deps_o
         warn("定时任务提示词写入失败", str(exc))
 
     print(f"\n{'=' * 62}")
-    print("  还剩 3 件需要你动手的事，全部写在 NEXT_STEPS.md 里了。")
-    print("  最简单路径：先按它第 1 步接通钉钉，再复制第 2 步那段话给 WorkBuddy。")
+    print("  剩余步骤全部写在 NEXT_STEPS.md 里了。")
+    print("  最简单路径：启用钉钉连接器 → 复制第 2 步那段话给 WorkBuddy。")
     print(f"{'=' * 62}\n")
 
 
@@ -495,39 +601,40 @@ def main() -> int:
     args = ap.parse_args()
 
     print("\n  wechat-daily-report · 一键安装 / 体检")
-    print("  全部聊天数据只留在本机，不会上传到任何服务器。\n")
+    print("  全部聊天数据只留在本机，不会上传到任何服务器。")
+    print("  钉钉侧使用 WorkBuddy 内置连接器：无需企业管理员 / 凭证 / Node.js。\n")
     if args.check:
         print("  【体检模式】不会修改任何文件。\n")
 
-    python_ok, node_ok = check_python()
+    python_ok = check_python()
     py = prepare_venv(args.check)
     deps_ok = install_deps(py, args.check)
     skill_ok, skill_root = install_skill(args.check)
     prepare_local_files(args.check, skill_root)
     daemon_ok = register_daemon(py, args.check, args.no_daemon)
-    mcp_ok = check_mcp()
+    dingtalk_ok, report_ok = check_dingtalk(args.check, skill_root)
     doctor = run_doctor(py, args.check)
 
     if not args.check:
         write_next_steps(
             skill_root,
             python_ok=python_ok,
-            node_ok=node_ok,
             deps_ok=deps_ok,
             skill_ok=skill_ok,
             daemon_ok=daemon_ok,
-            mcp_ok=mcp_ok,
+            dingtalk_ok=dingtalk_ok,
+            report_ok=report_ok,
             doctor_ready=bool(doctor.get("ready")),
         )
     else:
         line("体检结论")
         items = [
             ("Python 环境", python_ok),
-            ("Node.js（npm 版 MCP 需要）", node_ok),
             ("依赖", deps_ok),
             ("Skill 安装", skill_ok),
             ("密钥守护进程", daemon_ok),
-            ("钉钉日志 MCP", mcp_ok),
+            ("钉钉日志（连接器）", dingtalk_ok),
+            ("接收人配置", report_ok),
             ("微信数据可读", bool(doctor.get("ready"))),
         ]
         for name, good in items:
@@ -535,7 +642,7 @@ def main() -> int:
         missing = [n for n, g in items if not g]
         if missing:
             print("\n  尚未就绪：" + "、".join(missing))
-            print("  逐项解决办法见 docs/INSTALL.md 与 docs/FAQ.md。")
+            print("  逐项解决办法见 docs/INSTALL.md 与 docs/DINGTALK-MCP.md。")
         else:
             print("\n  全部就绪，可以让 WorkBuddy 建定时任务了。")
     return 0
