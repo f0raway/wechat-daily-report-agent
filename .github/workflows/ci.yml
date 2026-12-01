@@ -14,5 +14,11 @@ jobs:
           python-version: '3.11'
       - name: Syntax check
         run: python -m compileall -q wechat_cli.py wechat_decrypt_core scripts
-      - name: Skill assets integrity
+      - name: Skill assets, docs and links integrity
         run: python scripts/check_repo.py
+      - name: MCP config template is valid JSON
+        run: python -c "import json; json.load(open('config/mcp.dingtalk.example.json', encoding='utf-8'))"
+      - name: Setup wizard runs without Windows dependencies
+        run: |
+          python scripts/configure_dingtalk.py --show
+          python scripts/setup.py --help > /dev/null

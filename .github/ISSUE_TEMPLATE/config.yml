@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 先看零基础安装指南
+    url: https://github.com/f0raway/wechat-daily-report-agent/blob/main/docs/INSTALL.md
+    about: 装不上、不知道从哪开始，先照这份做一遍
+  - name: 钉钉凭证与 MCP 逐点击指南
+    url: https://github.com/f0raway/wechat-daily-report-agent/blob/main/docs/DINGTALK-MCP.md
+    about: 申请 Client ID / Client Secret / CorpId、开权限、信任连接器
+  - name: 常见问题与排错
+    url: https://github.com/f0raway/wechat-daily-report-agent/blob/main/docs/FAQ.md
+    about: 大部分问题在这里已有答案
+  - name: 隐私与免责声明
+    url: https://github.com/f0raway/wechat-daily-report-agent/blob/main/docs/PRIVACY.md
+    about: 使用前请阅读；提 Issue 时请勿附带真实数据

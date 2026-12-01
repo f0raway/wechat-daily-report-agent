@@ -1,0 +1,39 @@
+name: Bug / 功能建议
+description: 代码缺陷、日报规则改进、新的钉钉日志 MCP 适配
+title: "[Issue] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ⚠️ 不要附带密钥、明文库、`runtime/` 内容、Client Secret 或真实聊天记录。
+        只需贴脱敏后的报错与最小复现步骤。
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 类型
+      options:
+        - 缺陷（CLI / 安装脚本 / 配置向导）
+        - 日报规则 / 提示词改进
+        - 新的钉钉日志 MCP 实现适配
+        - 文档错误 / 断链
+        - 功能建议
+        - 其它
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 期望行为与实际行为
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / 报错输出（脱敏）
+      render: shell
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你的建议（可选）
+      description: 如果是新的 MCP 实现，请附工具名与参数映射；如果是规则改进，请给出改后的措辞

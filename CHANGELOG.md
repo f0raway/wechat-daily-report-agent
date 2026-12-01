@@ -2,6 +2,28 @@
 
 ## Skill 版本
 
+- **v3.0 · 2026-12-01** — 按「面向广大普通打工人的 GitHub 开源项目」重新打磨：
+  **能自动化的全部自动化，必须手工的全部写清步骤**。
+  - 新增 **`setup.cmd` + `scripts/setup.py`**：一键完成 Python/Node 检测、独立 venv、依赖安装、
+    Skill 安装到 `~/.workbuddy/skills/`（优先目录联接）、本地私有清单生成、密钥守护进程注册、
+    全面体检，并生成带本机实际路径的 `NEXT_STEPS.md`；支持 `--check` 只读体检。
+  - 新增 **`scripts/configure_dingtalk.py`**：交互式向导自动生成并**合并** `~/.workbuddy/mcp.json`，
+    自动备份、保留已有其它 MCP 服务、凭证不打印；支持 `--show`（打码查看）/ `--remove` / `--out`。
+  - 新增 **`AUTOMATION_PROMPT.md`** 与自动生成的 `AUTOMATION_PROMPT.local.md`：
+    复制一句话即可让 WorkBuddy 建好工作日 17:30 定时任务。
+  - 新增 `config/mcp.dingtalk.example.json` 配置模板。
+  - 新增 5 篇面向零基础的文档：`docs/INSTALL.md`（逐步「看到什么算成功」）、
+    `docs/DINGTALK-MCP.md`（钉钉凭证逐点击 + 给管理员的话模板 + 报错对照表）、
+    `docs/AUTOMATION.md`、`docs/PRIVACY.md`（数据流向 / 合规免责 / 彻底清除）、`docs/FAQ.md`；
+    增强 `docs/setup.md` / `docs/troubleshooting.md` 的导航与安装类排错。
+  - README 重写为产品首页：价值主张、效果示例、3 步上手、自动化 vs 手工清单、
+    适用/不适用人群、文档导航；补 badges、`CONTRIBUTING.md`、2 个 Issue 表单。
+  - 核实并固化钉钉日志 API 的真实前置条件：需企业管理员权限、
+    `qyapi_report_query` / `qyapi_report_manage` 两个权限、新后台字段名为
+    **Client ID / Client Secret**（旧称 AppKey / AppSecret）、npm 版需 Node.js、需已存在日报模板。
+  - `scripts/check_repo.py` 增加新资产清单与文档相对链接检查；CI 增加 JSON 模板与向导可运行性校验；
+    `.gitignore` 排除 `NEXT_STEPS.md` 与 `mcp.json.bak.*`。
+  - **数据层 `wechat_cli.py` 与 `wechat_decrypt_core/` 未改动**；`SKILL.md` / `references/` 规则未改动。
 - **v2.0 · 2026-12-01** — 按「项目本质是一个 Skill」重新定型：
   - 仓库根改造为 Skill 目录：新增 `SKILL.md`（frontmatter + 第 0～6 步作业指导书），
     `agent/` 与 `docs/` 中的提示词资产统一迁入 `references/`，`scripts/` 收纳脚本；
@@ -28,4 +50,5 @@
 - 2026-11-30 · 手动补写 11 月 17 份日报全部成功（当时用桌面控制 + toast 截图），并据此提炼 v1.0 规则
 - 2026-11-30 · 定时任务已启用：工作日 17:30（周一至周五）；法定节假日与调休由 agent 运行时判断跳过
 - 2026-12-01 · 架构定型为 Skill + 钉钉日志 MCP；投递层尚未接通 MCP（本机无 mcp.json / 无钉钉连接器），待用户连接后首次运行
+- 2026-12-01 · v3.0 面向普通用户重做安装体验；本机验证 compileall / check_repo / setup --check / 配置向导均通过
 ```

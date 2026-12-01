@@ -1,10 +1,14 @@
-"""CI guard: make sure the Skill assets (the real deliverable) stay intact.
+"""CI guard: Skill assets, one-click installer, docs and links stay intact.
 
-Runs on any OS; no WeChat / DingTalk / admin rights needed.
+Runs on any OS; no WeChat / DingTalk / admin rights / credentials needed.
+Also used by contributors before opening a PR:
+
+    python scripts/check_repo.py
 """
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -12,23 +16,42 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 REQUIRED = [
+    # Skill runtime assets
     "SKILL.md",
-    "README.md",
-    "LICENSE",
-    "CHANGELOG.md",
     "references/report-rules.md",
     "references/learnings.md",
     "references/feedback.md",
     "references/dingtalk-mcp.md",
     "references/wechat-cli.md",
     "references/automation.md",
+    # One-click automation (v3.0)
+    "setup.cmd",
+    "scripts/setup.py",
+    "scripts/configure_dingtalk.py",
+    "AUTOMATION_PROMPT.md",
+    "config/mcp.dingtalk.example.json",
+    # Docs for non-technical users
+    "docs/INSTALL.md",
+    "docs/DINGTALK-MCP.md",
+    "docs/AUTOMATION.md",
+    "docs/PRIVACY.md",
+    "docs/FAQ.md",
     "docs/setup.md",
     "docs/troubleshooting.md",
-    "scripts/check_repo.py",
-    "scripts/month_digest.py",
+    # Repo metadata
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
     "private-topics.local.example.md",
+    ".github/ISSUE_TEMPLATE/install-help.yml",
+    ".github/ISSUE_TEMPLATE/bug-report.yml",
+    ".github/workflows/ci.yml",
+    # Stable data layer
     "wechat_cli.py",
     "wechat_decrypt_core/__init__.py",
+    "scripts/month_digest.py",
+    "scripts/check_repo.py",
 ]
 
 # Files SKILL.md tells the agent to read / write. If one is renamed,
@@ -47,6 +70,8 @@ GITIGNORE_MUST_CONTAIN = [
     "wechat_decrypted/",
     "runtime/",
     "*.local.md",
+    "NEXT_STEPS.md",
+    "mcp.json.bak.*",
 ]
 
 # v2.0 dropped GUI delivery entirely. These must not come back.
@@ -57,6 +82,35 @@ FORBIDDEN = [
     "docs/computer-use.md",
     "agent/PROMPT.md",
 ]
+
+# Markdown files whose relative links must resolve (ordinary users follow these).
+LINKED_DOCS = [
+    "README.md", "CONTRIBUTING.md",
+    "docs/INSTALL.md", "docs/DINGTALK-MCP.md", "docs/AUTOMATION.md",
+    "docs/PRIVACY.md", "docs/FAQ.md", "docs/setup.md", "docs/troubleshooting.md",
+    "SKILL.md", "AUTOMATION_PROMPT.md",
+]
+
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)")
+
+
+def check_links() -> list[str]:
+    problems: list[str] = []
+    for rel in LINKED_DOCS:
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        for target in LINK_RE.findall(text):
+            if target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            clean = target.split("#", 1)[0]
+            if not clean:
+                continue
+            resolved = (path.parent / clean).resolve()
+            if not resolved.exists():
+                problems.append(f"broken link in {rel}: {target}")
+    return problems
 
 
 def main() -> int:
@@ -98,13 +152,21 @@ def main() -> int:
     else:
         problems.append("missing .gitignore")
 
+    try:
+        json.loads((ROOT / "config/mcp.dingtalk.example.json").read_text(encoding="utf-8"))
+    except Exception as exc:
+        problems.append(f"config/mcp.dingtalk.example.json invalid: {exc}")
+
+    problems.extend(check_links())
+
     if problems:
         for line in problems:
             print(f"FAIL: {line}", file=sys.stderr)
         return 1
     print(
         f"OK: {len(REQUIRED)} required files, {len(SKILL_REFERENCES)} SKILL.md references, "
-        f"{len(FORBIDDEN)} obsolete paths absent, frontmatter valid"
+        f"{len(FORBIDDEN)} obsolete paths absent, frontmatter valid, "
+        f"{len(LINKED_DOCS)} docs links checked, MCP template valid JSON"
     )
     return 0
 

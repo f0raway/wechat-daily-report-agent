@@ -1,4 +1,24 @@
-# 环境准备
+# 环境准备（技术参考）
+
+> **第一次使用请先看 [INSTALL.md](INSTALL.md)** —— 那份是零基础逐步指南，
+> 且 `setup.cmd` 会把本文绝大多数步骤自动做完。本文保留给需要了解细节/手动部署的人。
+
+文档导航：
+[INSTALL.md](INSTALL.md) 零基础安装 ·
+[DINGTALK-MCP.md](DINGTALK-MCP.md) 钉钉凭证逐点击 ·
+[AUTOMATION.md](AUTOMATION.md) 定时任务 ·
+[FAQ.md](FAQ.md) 常见问题 ·
+[PRIVACY.md](PRIVACY.md) 隐私合规 ·
+[troubleshooting.md](troubleshooting.md) 排错
+
+## 自动化能覆盖哪些
+
+| 环节 | 由谁完成 |
+| --- | --- |
+| Python/Node 检测、建 venv、装依赖、安装 Skill、生成私有清单、注册守护进程、体检 | `setup.cmd` → `scripts/setup.py` |
+| 生成并合并 `~/.workbuddy/mcp.json` | `scripts/configure_dingtalk.py` |
+| 生成带实际路径的定时任务话术 | `setup.py` 输出 `AUTOMATION_PROMPT.local.md` |
+| 安装 Python / Node.js、申请钉钉凭证、信任连接器、创建定时任务、首次审阅 | 人工，见上述文档 |
 
 ## 要求
 

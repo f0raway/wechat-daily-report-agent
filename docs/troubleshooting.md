@@ -2,6 +2,35 @@
 
 按现象查表。所有 CLI 失败都会返回结构化 JSON（exit 2），先看 `error.code` 和 `error.hint`。
 
+**先跑一键体检**（只读、不改任何文件）：
+
+```bash
+python scripts/setup.py --check
+```
+
+零基础用户请看 [INSTALL.md](INSTALL.md) 末尾的常见问题、[FAQ.md](FAQ.md)；
+钉钉凭证相关看 [DINGTALK-MCP.md](DINGTALK-MCP.md) 第五节报错对照表。
+
+文档导航：[INSTALL.md](INSTALL.md) · [DINGTALK-MCP.md](DINGTALK-MCP.md) ·
+[AUTOMATION.md](AUTOMATION.md) · [FAQ.md](FAQ.md) · [PRIVACY.md](PRIVACY.md) · [setup.md](setup.md)
+
+## 安装阶段
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| `setup.cmd` 一闪而过 | 多半是 Python 没装或没勾 `Add python.exe to PATH`；在文件夹地址栏输入 `cmd`，手动跑 `python scripts\setup.py` 看完整报错 |
+| `Python was not found` | 装 Python 3.10+ 并勾选 PATH，装完**重新打开**命令行窗口（见 INSTALL.md 第 1 步） |
+| `pip` 超时 / 网络错误 | 首次安装需联网；可换镜像 `python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple` |
+| 未检测到 Node.js | npm 版钉钉日志 MCP 需要 Node.js LTS；装完**重启 WorkBuddy**（见 INSTALL.md 第 2 步） |
+| UAC 弹窗点了「否」 | 守护进程没装上；双击 `install-daemon.cmd`，弹窗点「是」 |
+| `mklink` 失败 / Skill 目录已存在 | 安装器会自动回退到复制模式；若目标目录非空且不是本仓库，不会覆盖，需手动删除/改名后重跑 |
+| `mcp.json 不是合法 JSON` | 用 `python scripts/configure_dingtalk.py` 重新生成（会备份原文件），或 `python -m json.tool <路径>` 检查 |
+| 装了 MCP 但工具列表里没有 | 没点「信任」/ 没重启 WorkBuddy / `mcp.json` 放错目录（应在 `C:\Users\<你>\.workbuddy\mcp.json`） |
+| `permission deny` / `无权限调用该接口` | 钉钉应用缺 `qyapi_report_query` 或 `qyapi_report_manage`，见 DINGTALK-MCP.md B2 |
+| 调用被 IP 白名单拒绝 | 关闭应用的 IP 白名单，或把当前公网出口 IP 加进去 |
+| `template not found` | 钉钉里没有该模板或模板名不一致；到「日志 → 模板管理」核对准确名称 |
+| `userid 不存在` / 日志发到别人名下 | 清掉 `DINGTALK_USER_ID` 让实现自动识别，或按 DINGTALK-MCP.md B4 重查 |
+
 ## 取数层
 
 | 现象 | 原因 / 处理 |
